@@ -267,6 +267,7 @@ function vLesson() {
   const t = course.topics[L.topicIdx];
   const lv = LEVELS[L.level];
   const q = L.queue[L.pos];
+  if (!q) return '';
   const size = q.prompt.length > 70 ? 20 : q.prompt.length > 40 ? 23 : 27;
   const progress = Math.round((L.solved / L.total) * 100);
   let body = '';
@@ -368,11 +369,17 @@ function view() {
   }
 }
 
+// Neuzeichnen nach Meldungen der Synchronisierung: immer erst nach der laufenden Aktion,
+// damit kein halb fertiger Zustand gezeichnet wird, und nicht während jemand tippt.
+let softTimer = null;
 function softRender() {
-  // Nicht neu zeichnen, während jemand tippt – sonst springt der Cursor weg.
-  const a = document.activeElement;
-  if (a && a.tagName === 'INPUT') return;
-  render();
+  if (softTimer) return;
+  softTimer = setTimeout(() => {
+    softTimer = null;
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT') return;
+    render();
+  }, 0);
 }
 
 function render() {
@@ -424,12 +431,12 @@ function next() {
   const passed = L.firstOk >= L.total - 2;
   const earned = 5 + L.firstOk * 2 + (L.firstOk === L.total ? 5 : 0);
   store.addLesson(S.data, p.id, courseKey(p), t.id, L.level, earned, passed);
-  persist();
   const after = me();
   S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, firstOk: L.firstOk, total: L.total,
     stars: store.stars(after, courseKey(after), t.id), streak: after.streak };
   S.lesson = null;
   S.screen = 'result';
+  persist();
 }
 
 function pressKey(k) {
