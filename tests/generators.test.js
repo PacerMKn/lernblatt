@@ -31,6 +31,10 @@ for (const course of Object.values(COURSES)) {
         if (lesson.length !== 6) fail('Lektion zu kurz', { gen: t.gen, level, n: lesson.length });
         if (new Set(lesson.map((q) => q.prompt)).size !== lesson.length) fail('Doppelte Aufgabe', lesson);
         for (const q of lesson) {
+          if (t.gen === 'wdh') {
+            const nums = (q.prompt + ' ' + q.answer).replace(/\u00A0/g, '').match(/\d+/g).map(Number);
+            if (Math.max(...nums) > 1000) fail('Wiederholung über 1 000 (Klasse 3)', q);
+          }
           if (/NaN|undefined|Infinity|\[object/.test(q.prompt + q.explain + q.answer + (q.options || []).join())) fail('Ungültiger Text', q);
           if (q.type === 'num') {
             if (!/^[1-9]\d{0,6}$/.test(q.answer)) fail('Zahlenantwort ungültig', q);

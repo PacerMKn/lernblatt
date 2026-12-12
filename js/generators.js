@@ -66,22 +66,57 @@ export function numberWord(n) {
   return s + below1000(rest);
 }
 
-/* ---------------- Wiederholung ---------------- */
+/* ---------------- Wiederholung (Stoff aus Klasse 3, Zahlenraum bis 1 000) ----------------
+   Basis: kleines Einmaleins, Plus und Minus ohne Übergang
+   Training: Zehnereinmaleins, Plus und Minus mit Übergang, Teilen mit Rest
+   Extra: halbschriftlich Mal und Geteilt, dreistellig Plus und Minus */
+
+function plus1000(l) {
+  if (l === 0) { const a = r(1, 8) * 100 + r(0, 5) * 10 + r(0, 9); const b = r(1, 4) * 10; return [a, b]; }
+  if (l === 1) { const a = r(100, 880); const b = r(11, Math.min(99, 999 - a)); return [a, b]; }
+  const a = r(150, 750); const b = r(101, 999 - a); return [a, b];
+}
+function minus1000(l) {
+  if (l === 0) { const a = r(2, 9) * 100 + r(5, 9) * 10 + r(0, 9); const b = r(1, 5) * 10; return [a, b]; }
+  if (l === 1) { const a = r(200, 999); const b = r(11, 99); return [a, b]; }
+  const a = r(400, 999); const b = r(101, a - 50); return [a, b];
+}
 
 const wdh = [
-  (l) => { const a = r(3, 9); const b = L(l, [3, 9], [3, 9], [12, 19]) * (l === 1 ? 10 : 1); return num(`${a} · ${fmt(b)} = ?`, a * b, `${a} · ${fmt(b)} = ${fmt(a * b)}.`); },
-  (l) => { const d = r(3, 9); const c = r(3, 9) * (l === 2 ? 10 : 1); return num(`${fmt(d * c)} : ${d} = ?`, c, `Denn ${d} · ${c} = ${fmt(d * c)}.`); },
-  (l) => { const m = l === 0 ? 1 : 10; const x = r(200, 799) * m; const y = r(100, 199) * m; return num(`${fmt(x)} + ${fmt(y)} = ?`, x + y, `${fmt(x)} + ${fmt(y)} = ${fmt(x + y)}.`); },
-  (l) => { const m = l === 0 ? 1 : 10; const x = r(400, 999) * m; const y = r(100, 399) * m; return num(`${fmt(x)} − ${fmt(y)} = ?`, x - y, `${fmt(x)} − ${fmt(y)} = ${fmt(x - y)}.`); },
-  () => { const a = r(3, 9); const b = r(3, 9); return num(`? · ${b} = ${a * b}`, a, `${a} · ${b} = ${a * b}, also fehlt die ${a}.`); },
-  (l) => { const x = L(l, [12, 49], [120, 499], [1200, 4999]) * 2; return num(`Wie viel ist die Hälfte von ${fmt(x)}?`, x / 2, `${fmt(x)} : 2 = ${fmt(x / 2)}.`); },
-  (l) => { const x = L(l, [13, 49], [130, 499], [1300, 4999]); return num(`Wie viel ist das Doppelte von ${fmt(x)}?`, 2 * x, `${fmt(x)} · 2 = ${fmt(2 * x)}.`); },
+  (l) => {
+    if (l === 0) { const a = r(2, 10); const b = r(2, 10); return num(`${a} · ${b} = ?`, a * b, `${a} · ${b} = ${a * b}.`); }
+    if (l === 1) { const a = r(2, 9); const b = r(2, 9) * 10; return num(`${a} · ${b} = ?`, a * b, `${a} · ${b / 10} = ${(a * b) / 10}, dann eine Null anhängen: ${a * b}.`); }
+    const a = r(3, 9); const b = r(11, 25); const z = Math.floor(b / 10) * 10;
+    return num(`${b} · ${a} = ?`, a * b, `Zerlegen: ${z} · ${a} = ${z * a} und ${b - z} · ${a} = ${(b - z) * a}, zusammen ${a * b}.`);
+  },
+  (l) => {
+    if (l === 0) { const d = r(2, 10); const q = r(2, 10); return num(`${d * q} : ${d} = ?`, q, `Denn ${d} · ${q} = ${d * q}.`); }
+    if (l === 1) { const d = r(2, 9); const q = r(2, 9) * 10; return num(`${d * q} : ${d} = ?`, q, `${(d * q) / 10} : ${d} = ${q / 10}, dann eine Null anhängen: ${q}.`); }
+    const d = r(2, 6); const q = r(11, Math.floor(150 / d)); const z = Math.floor(q / 10) * 10 * d;
+    return num(`${d * q} : ${d} = ?`, q, `Zerlegen: ${z} : ${d} = ${z / d} und ${d * q - z} : ${d} = ${(d * q - z) / d}, zusammen ${q}.`);
+  },
+  (l) => { const [a, b] = plus1000(l); return num(`${a} + ${b} = ?`, a + b, `${a} + ${b} = ${a + b}.`); },
+  (l) => { const [a, b] = minus1000(l); return num(`${a} − ${b} = ?`, a - b, `${a} − ${b} = ${a - b}.`); },
+  (l) => { const a = r(2, 10); const b = r(2, 10); return num(`? · ${b} = ${a * b}`, a, `${a} · ${b} = ${a * b}, also fehlt die ${a}.`); },
+  (l) => { const x = L(l, [3, 50], [6, 49], [51, 499]) * (l === 1 ? 20 : 2); return num(`Wie viel ist die Hälfte von ${x}?`, x / 2, `${x} : 2 = ${x / 2}.`); },
+  (l) => { const x = l === 1 ? r(11, 49) * 10 : L(l, [6, 50], [0, 0], [101, 499]); return num(`Wie viel ist das Doppelte von ${x}?`, 2 * x, `${x} · 2 = ${2 * x}.`); },
   () => {
-    const a = r(4, 9); const b = r(4, 9); const t = a * b;
+    const a = r(3, 9); const b = r(3, 9); const t = a * b;
     const w = [[a + 1, b], [a, b - 1], [a - 1, b + 1], [a + 2, b - 2]].filter(([x, y]) => x > 1 && y > 1 && x * y !== t).map(([x, y]) => `${x} · ${y}`);
     return mc(`Welche Aufgabe hat das Ergebnis ${t}?`, `${a} · ${b}`, w, `${a} · ${b} = ${t}.`);
   },
-  (l) => { const n = name(); const p = r(4, 8); const k = L(l, [3, 9], [6, 12], [12, 25]); return num(`In eine Packung passen ${p} Muffins. ${n} kauft ${k} Packungen. Wie viele Muffins sind das?`, p * k, `${k} · ${p} = ${p * k}.`); },
+  (l) => { const n = name(); const p = r(4, 8); const k = L(l, [2, 9], [6, 10], [11, 15]); return num(`In eine Packung passen ${p} Muffins. ${n} kauft ${k} Packungen. Wie viele Muffins sind das?`, p * k, `${k} · ${p} = ${p * k}.`); },
+  Object.assign(() => {
+    const d = r(3, 9); const q = r(3, 9); const rest = r(1, d - 1); const n = d * q + rest;
+    const f = (x, y) => `${x} Rest ${y}`;
+    return mc(`${n} : ${d} = ?`, f(q, rest), [f(q, rest === 1 ? 2 : rest - 1), f(q - 1, rest + d), f(q + 1, rest)], `${d} · ${q} = ${d * q}, es bleiben ${rest} übrig.`);
+  }, { min: 1 }),
+  (l) => {
+    const n = name();
+    if (l === 0) { const a = r(5, 30); const b = r(2, 9); return num(`${n} kauft ein Buch für ${a} € und einen Stift für ${b} €. Wie viel kostet das zusammen?`, a + b, `${a} + ${b} = ${a + b} €.`); }
+    const a = r(120, 600); const b = l === 1 ? r(25, 99) : r(101, 299);
+    return num(`Ein Fahrrad kostet ${a} €, ein Helm ${b} €. Wie viel kostet beides zusammen?`, a + b, `${a} + ${b} = ${a + b} €.`);
+  },
 ];
 
 /* ---------------- Zahlen bis 10 000 / 100 000 / 1 000 000 ---------------- */
