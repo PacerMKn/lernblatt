@@ -303,9 +303,11 @@ function vLesson() {
       <span class="tag" style="background: ${lv.color}">${lv.name}</span>
       <span style="font-size: 14px; font-weight: 900; color: var(--primary)">${esc(t.title)}</span>
     </div>
-    <div class="prompt" style="font-size: ${size}px">${q.retry ? '<span style="font-size: 14px; color: var(--orange-ink); display: block">Noch einmal:</span>' : ''}${esc(q.prompt)}</div>
-    ${body}
-    <div style="margin-top: auto">${bottom}</div>
+    <div class="scroll" style="min-height: 0; padding-bottom: 8px">
+      <div class="prompt" style="font-size: ${size}px">${q.retry ? '<span style="font-size: 14px; color: var(--orange-ink); display: block">Noch einmal:</span>' : ''}${esc(q.prompt)}</div>
+      ${body}
+    </div>
+    <div>${bottom}</div>
   </div>`;
 }
 

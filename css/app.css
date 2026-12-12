@@ -80,7 +80,7 @@ h1, h2 { margin: 0; font-weight: 900; }
 /* Lektion */
 .lesson-top { display: flex; align-items: center; gap: 12px; }
 .tag { color: #fff; border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 900; }
-.prompt { font-weight: 900; line-height: 1.25; margin: 10px 0 20px; }
+.prompt { font-weight: 900; line-height: 1.25; margin: 10px 0 20px; overflow-wrap: break-word; }
 .opt { display: block; width: 100%; text-align: left; border: 2px solid var(--line); background: #fff; color: var(--ink); border-radius: 16px; padding: 13px 18px; font-size: 20px; font-weight: 800; box-shadow: 0 3px 0 rgba(31,37,68,.10); min-height: 56px; }
 .opt.sel { background: var(--tint); border-color: var(--primary); color: var(--primary-dark); }
 .opt.right { background: var(--green-soft); border-color: var(--green); color: var(--green-ink); }
