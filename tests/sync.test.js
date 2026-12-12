@@ -10,19 +10,27 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
   const data = { profiles: {}, events: {}, activeId: null };
   const pid = store.createProfile(data, 'Mia', 4, '#000');
   const at = (y, m, d) => new Date(y, m - 1, d, 12);
-  const add = (date, earned, topic = 'runden', level = 0, passed = true) => {
+  let seq = 0;
+  const add = (date, topic = 'runden', level = 0, passed = true) => {
     const id = store.newId('e');
-    data.events[id] = { id, pid, kind: 'lesson', ts: date.getTime(), day: store.dayKey(date), week: store.weekKey(date), course: 'mathe-4', topic, level, earned, passed };
+    data.events[id] = { id, pid, kind: 'lesson', v: 2, ts: date.getTime() + seq++, day: store.dayKey(date), week: store.weekKey(date), course: 'mathe-4', topic, level, passed };
   };
-  add(at(2026, 12, 7), 10); // Montag
-  add(at(2026, 12, 8), 10);
-  add(at(2026, 12, 9), 10, 'runden', 1);
-  add(at(2026, 12, 9), 5, 'runden', 2, false);
+  add(at(2026, 12, 7)); // Montag: Basis 20
+  add(at(2026, 12, 8)); // 20
+  add(at(2026, 12, 9), 'runden', 1); // Training 22
+  add(at(2026, 12, 9), 'runden', 2, false); // nicht bestanden: 5, kein Tagesbonus
+  add(at(2026, 12, 9), 'sach', 0); // 2. bestandene heute: 20 + 5
+  add(at(2026, 12, 9), 'sach', 1); // 3.: 22 + 10
+  add(at(2026, 12, 9), 'sach', 2); // 4.: 24, kein Bonus mehr
   let v = store.derive(data, pid, at(2026, 12, 9));
   assert.equal(v.streak, 3);
-  assert.equal(v.xp, 35);
-  assert.equal(v.todayXp, 15);
-  assert.equal(v.weekXp, 35);
+  assert.equal(v.todayXp, 22 + 5 + 25 + 32 + 24);
+  assert.equal(v.xp, 40 + 108);
+  assert.equal(v.weekXp, 148);
+  // Alte Lektionen (vor Version 2) behalten ihre gespeicherten Punkte.
+  data.events.old = { id: 'old', pid, kind: 'lesson', ts: at(2026, 12, 1).getTime(), day: '2026-12-01', week: store.weekKey(at(2026, 12, 1)), course: 'mathe-4', topic: 'wdh', level: 0, earned: 13, passed: true };
+  v = store.derive(data, pid, at(2026, 12, 9));
+  assert.equal(v.xp, 161);
   assert.equal(v.prog['mathe-4/runden'], 2, 'nicht bestandene Lektion gibt keinen Stern');
   v = store.derive(data, pid, at(2026, 12, 10));
   assert.equal(v.streak, 3, 'Serie hält bis zum Ende des Folgetags');
@@ -75,13 +83,13 @@ const settle = async () => { for (let i = 0; i < 40; i++) await tick(); };
   const mia = store.createProfile(a.data, 'Mia', 4, '#4F5BD5');
   const today = store.dayKey();
   a.data.events[`b-${mia}`] = { id: `b-${mia}`, pid: mia, kind: 'baseline', ts: 1, xp: 50, prog: { 'mathe-4/wdh': 2 }, days: [today], week: { key: store.weekKey(), xp: 50 }, today: { key: today, xp: 20 } };
-  store.addLesson(a.data, mia, 'mathe-4', 'runden', 0, 15, true);
+  store.addLesson(a.data, mia, 'mathe-4', 'runden', 0, true); // 20 XP
 
   // Gerät B: iPad, auf dem vor dem Anmelden versehentlich nochmal "mia" angelegt und geübt wurde.
   const b = device({ profiles: {}, events: {}, activeId: null });
   const mia2 = store.createProfile(b.data, 'mia ', 4, '#D9572B');
   b.data.activeId = mia2;
-  store.addLesson(b.data, mia2, 'mathe-4', 'runden', 1, 12, true);
+  store.addLesson(b.data, mia2, 'mathe-4', 'runden', 1, true); // 22 XP, 2. heute: +5
 
   a.sync.start(server.adapter(user));
   await settle();
@@ -96,7 +104,7 @@ const settle = async () => { for (let i = 0; i < 40; i++) await tick(); };
   assert.equal(pb.length, 1, 'B: doppeltes Profil wurde zusammengelegt');
   assert.equal(pb[0].id, mia);
   assert.equal(b.data.activeId, mia, 'aktives Profil auf B zeigt auf das zusammengelegte');
-  assert.equal(pa[0].xp, 50 + 15 + 12);
+  assert.equal(pa[0].xp, 50 + 20 + 22 + 5);
   assert.equal(pb[0].xp, pa[0].xp, 'beide Geräte zeigen dieselben XP');
   assert.equal(pa[0].prog['mathe-4/runden'], 2);
   assert.equal(pa[0].prog['mathe-4/wdh'], 2);
@@ -104,11 +112,12 @@ const settle = async () => { for (let i = 0; i < 40; i++) await tick(); };
   assert.equal(store.pending(a.data).events.length + store.pending(b.data).events.length, 0, 'alles hochgeladen');
 
   // Beide üben gleichzeitig ohne Netz-Konflikt: Ereignisse addieren sich.
-  store.addLesson(a.data, mia, 'mathe-4', 'sach', 0, 10, true); a.sync.push();
-  store.addLesson(b.data, mia, 'mathe-4', 'sach', 1, 11, true); b.sync.push();
+  store.addLesson(a.data, mia, 'mathe-4', 'sach', 0, true); a.sync.push();
+  store.addLesson(b.data, mia, 'mathe-4', 'sach', 1, true); b.sync.push();
   await settle();
-  assert.equal(store.derive(a.data, mia).xp, 98);
-  assert.equal(store.derive(b.data, mia).xp, 98);
+  // 3. Lektion heute: 20 + 10, 4.: 22 ohne Bonus – egal auf welchem Gerät
+  assert.equal(store.derive(a.data, mia).xp, 97 + 30 + 22);
+  assert.equal(store.derive(b.data, mia).xp, 97 + 30 + 22);
 
   // Profil ändern: die neuere Fassung gewinnt überall.
   store.updateProfile(b.data, mia, { name: 'Mia K.', grade: 4 }); b.sync.push();

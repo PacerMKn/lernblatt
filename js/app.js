@@ -6,7 +6,7 @@ import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const COLORS = ['#4F5BD5', '#D9572B', '#1A7F54', '#7A5BA8', '#C93A42', '#0E7490'];
 const LESSON_SIZE = 6;
-const DAILY_GOAL = 20;
+const DAILY_GOAL = 60;
 
 const I = {
   flame: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z" fill="#F28C18"/></svg>',
@@ -243,7 +243,7 @@ function vSheet(p, course) {
     const next = k === st;
     return `<button class="level ${next ? 'next' : ''}" data-act="start" data-arg="${S.sheet}:${k}">
       <span style="width: 14px; height: 40px; border-radius: 7px; background: ${lv.color}; flex-shrink: 0"></span>
-      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name}</span><span class="muted" style="font-size: 14px">${lv.desc}</span></span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name} <span style="font-size: 14px; color: var(--orange-ink)">· ${store.POINTS.level[k]} XP</span></span><span class="muted" style="font-size: 14px">${lv.desc}</span></span>
       ${done ? `<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center">${I.check(20)}</span>`
         : `<span class="pill" style="background: ${next ? 'var(--green)' : 'var(--tint)'}; color: ${next ? '#fff' : 'var(--primary-dark)'}">START</span>`}
     </button>`;
@@ -311,6 +311,14 @@ function vLesson() {
   </div>`;
 }
 
+function pointsLine(R) {
+  const lv = LEVELS[R.level].name;
+  if (!R.passed) return `${R.pts.base} XP fürs Dranbleiben. Bestanden gibt es ${store.POINTS.level[R.level]} XP.`;
+  const next = { 1: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[2]} Bonus.`, 2: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[3]} Bonus.` }[R.pts.nth] || '';
+  const bonus = R.pts.bonus ? ` + ${R.pts.bonus} Tagesbonus (${R.pts.nth}. Lektion heute)` : '';
+  return `${R.pts.base} XP für ${lv}${bonus}. ${next}`.trim();
+}
+
 function vResult() {
   const R = S.result;
   const lv = LEVELS[R.level];
@@ -329,6 +337,7 @@ function vResult() {
       <div class="tile"><span class="muted" style="font-size: 13px">Serie</span><b style="color: var(--primary-dark)">${R.streak} ${R.streak === 1 ? 'Tag' : 'Tage'}</b></div>
     </div>
     <div class="note" style="margin-top: 20px; width: 100%">${esc(msg)}</div>
+    <div class="muted" style="margin-top: 12px; font-size: 14px">${esc(pointsLine(R))}</div>
     <div style="margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 12px">
       ${R.passed ? '' : `<button class="b3d green" data-act="start" data-arg="${R.topicIdx}:${R.level}">NOCH EINMAL</button>`}
       <button class="b3d primary" data-act="go" data-arg="home">WEITER</button>
@@ -352,7 +361,7 @@ function vLeague() {
       ${I.trophy(44, '#FFD27A')}
       <div><div style="font-size: 26px; font-weight: 900">Familien-Liga</div><div style="font-size: 14px; font-weight: 700">XP dieser Woche · startet montags neu</div></div>
     </div>
-    <div class="note" style="margin: 16px 20px 6px; font-size: 14px">XP gibt es für jede geübte Lektion. Jede Klasse übt ihre eigenen Aufgaben, so haben alle die gleiche Chance.</div>
+    <div class="note" style="margin: 16px 20px 6px; font-size: 14px">Jede bestandene Lektion gibt XP: Basis 20, Training 22, Extra 24. Die 2. Lektion am Tag bringt +5, die 3. sogar +10. Jede Klasse übt ihre eigenen Aufgaben, so haben alle die gleiche Chance.</div>
     <div class="scroll" style="padding: 6px 20px; display: flex; flex-direction: column; gap: 6px">${rows}</div>
     ${nav('league')}
   </div>`;
@@ -431,10 +440,11 @@ function next() {
   const course = courseFor(p.grade);
   const t = course.topics[L.topicIdx];
   const passed = L.firstOk >= L.total - 2;
-  const earned = 5 + L.firstOk * 2 + (L.firstOk === L.total ? 5 : 0);
-  store.addLesson(S.data, p.id, courseKey(p), t.id, L.level, earned, passed);
+  const evId = store.addLesson(S.data, p.id, courseKey(p), t.id, L.level, passed);
   const after = me();
-  S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, firstOk: L.firstOk, total: L.total,
+  const pts = after.points[evId];
+  const earned = pts.base + pts.bonus;
+  S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, pts, firstOk: L.firstOk, total: L.total,
     stars: store.stars(after, courseKey(after), t.id), streak: after.streak };
   S.lesson = null;
   S.screen = 'result';

@@ -89,12 +89,19 @@ export function deleteProfile(data, id) {
   if (data.activeId === id) data.activeId = null;
 }
 
-export function addLesson(data, pid, course, topic, level, earned, passed) {
+// Punkteregeln (gelten für Lektionen ab Version 2; ältere behalten ihre gespeicherten Punkte).
+export const POINTS = {
+  level: [20, 22, 24], // Basis, Training, Extra – bestanden
+  notPassed: 5, // nicht bestanden: kleine Anerkennung, zählt nicht für den Tagesbonus
+  dayBonus: { 2: 5, 3: 10 }, // 2. und 3. bestandene Lektion am Tag
+};
+
+export function addLesson(data, pid, course, topic, level, passed) {
   const now = new Date();
   const id = newId('e');
   data.events[id] = {
     id, pid, kind: 'lesson', ts: now.getTime(), day: dayKey(now), week: weekKey(now),
-    course, topic, level, earned, passed, synced: false,
+    course, topic, level, passed, v: 2, synced: false,
   };
   return id;
 }
@@ -110,8 +117,11 @@ export function derive(data, pid, now = new Date()) {
   let todayXp = 0;
   const prog = {};
   const days = new Set();
-  for (const ev of Object.values(data.events)) {
-    if (ev.pid !== pid) continue;
+  const points = {};
+  const perDay = {};
+  const evs = Object.values(data.events).filter((ev) => ev.pid === pid)
+    .sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+  for (const ev of evs) {
     if (ev.kind === 'baseline') {
       xp += ev.xp || 0;
       for (const [k, v] of Object.entries(ev.prog || {})) prog[k] = Math.max(prog[k] || 0, v);
@@ -119,10 +129,21 @@ export function derive(data, pid, now = new Date()) {
       if (ev.week && ev.week.key === wk) weekXp += ev.week.xp || 0;
       if (ev.today && ev.today.key === today) todayXp += ev.today.xp || 0;
     } else if (ev.kind === 'lesson') {
-      xp += ev.earned;
+      let pts;
+      if (ev.passed) perDay[ev.day] = (perDay[ev.day] || 0) + 1;
+      if (ev.v === 2) {
+        const base = ev.passed ? POINTS.level[ev.level] : POINTS.notPassed;
+        const bonus = ev.passed ? POINTS.dayBonus[perDay[ev.day]] || 0 : 0;
+        pts = base + bonus;
+        points[ev.id] = { base, bonus, nth: ev.passed ? perDay[ev.day] : 0 };
+      } else {
+        pts = ev.earned || 0;
+        points[ev.id] = { base: pts, bonus: 0, nth: 0 };
+      }
+      xp += pts;
       days.add(ev.day);
-      if (ev.week === wk) weekXp += ev.earned;
-      if (ev.day === today) todayXp += ev.earned;
+      if (ev.week === wk) weekXp += pts;
+      if (ev.day === today) todayXp += pts;
       if (ev.passed) {
         const k = `${ev.course}/${ev.topic}`;
         prog[k] = Math.max(prog[k] || 0, ev.level + 1);
@@ -132,7 +153,7 @@ export function derive(data, pid, now = new Date()) {
   let streak = 0;
   let d = days.has(today) ? today : days.has(shiftDay(today, -1)) ? shiftDay(today, -1) : null;
   while (d && days.has(d)) { streak++; d = shiftDay(d, -1); }
-  return { id: p.id, name: p.name, grade: p.grade, color: p.color, createdAt: p.createdAt, xp, weekXp, todayXp, streak, prog };
+  return { id: p.id, name: p.name, grade: p.grade, color: p.color, createdAt: p.createdAt, xp, weekXp, todayXp, streak, prog, points };
 }
 
 export function listProfiles(data) {
