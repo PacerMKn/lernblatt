@@ -1,6 +1,8 @@
 import { LEVELS, courseFor } from './curriculum.js';
 import { makeLesson, fmt } from './generators.js';
 import * as store from './store.js';
+import { createSync, loadFirebase } from './sync.js';
+import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const COLORS = ['#4F5BD5', '#D9572B', '#1A7F54', '#7A5BA8', '#C93A42', '#0E7490'];
 const LESSON_SIZE = 6;
@@ -17,6 +19,7 @@ const I = {
   x: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   chevron: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   book: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cloud: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
   logo: '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l4 4v16H6z" fill="#4F5BD5"/><path d="M12 9.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" fill="#fff"/></svg>',
 };
 
@@ -30,12 +33,27 @@ const S = {
   result: null,
   form: null,
   toast: null,
+  sync: { state: 'off', email: null, error: null },
+  login: { email: '', pw: '', busy: false, msg: null },
 };
-if (!S.data.profiles.length) S.screen = 'welcome';
+const profiles = () => store.listProfiles(S.data);
+if (!profiles().length) S.screen = 'welcome';
 
-const me = () => S.data.profiles.find((p) => p.id === S.data.activeId) || null;
+const me = () => {
+  const raw = S.data.profiles[S.data.activeId];
+  return raw && !raw.deleted ? store.derive(S.data, raw.id) : null;
+};
 const courseKey = (p) => `mathe-${p.grade}`;
-const persist = () => store.save(S.data);
+const sync = createSync(S.data, {
+  save: () => store.save(S.data),
+  onChange: () => {
+    if (S.screen !== 'welcome' && S.screen !== 'family' && S.data.activeId && !me()) S.screen = 'profiles';
+    if (S.screen === 'welcome' && profiles().length) S.screen = 'profiles';
+    softRender();
+  },
+  onStatus: (st) => { S.sync = st; softRender(); },
+});
+const persist = () => { store.save(S.data); sync.push(); };
 
 function currentTopicIndex(p, course) {
   const i = course.topics.findIndex((t) => store.stars(p, courseKey(p), t.id) < 3);
@@ -57,17 +75,20 @@ function vWelcome() {
       <div class="brand" style="font-size: 34px">${I.logo.replace(/30/g, '56')}LernBlatt</div>
       <p class="muted" style="font-size: 18px; max-width: 320px; margin: 0; line-height: 1.4">Üben wie im Schulbuch – mit Sternen, Tagesserie und Familien-Liga.</p>
     </div>
-    <button class="b3d primary" data-act="new-profile">ERSTES PROFIL ANLEGEN</button>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <button class="b3d primary" data-act="new-profile">ERSTES PROFIL ANLEGEN</button>
+      ${FIREBASE_CONFIG ? '<button class="b3d ghost" data-act="family">MIT FAMILIENKONTO ANMELDEN</button>' : ''}
+    </div>
   </div>`;
 }
 
 function vProfiles() {
-  const cards = S.data.profiles.map((p) => `
+  const cards = profiles().map((p) => `
     <div style="display: flex; gap: 8px; align-items: stretch">
       <button class="card-btn" data-act="pick-profile" data-arg="${p.id}">
         <span class="avatar" style="width: 60px; height: 60px; font-size: 28px; background: ${p.color}">${esc(p.name.charAt(0).toUpperCase())}</span>
         <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 21px; font-weight: 900">${esc(p.name)}</span><span class="muted" style="font-size: 15px">Klasse ${p.grade} · ${fmt(p.xp)} XP</span></span>
-        <span class="stat" style="color: var(--orange-ink)">${I.flame}${store.currentStreak(p)}</span>
+        <span class="stat" style="color: var(--orange-ink)">${I.flame}${p.streak}</span>
       </button>
       <button class="iconbtn" data-act="edit-profile" data-arg="${p.id}" aria-label="${esc(p.name)} bearbeiten" style="height: auto; font-size: 22px; font-weight: 900">⋯</button>
     </div>`).join('');
@@ -78,6 +99,47 @@ function vProfiles() {
     <div class="scroll" style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px">
       ${cards}
       <button class="dashed" data-act="new-profile">+ Profil hinzufügen</button>
+    </div>
+    ${FIREBASE_CONFIG ? `<button class="sync-line" data-act="family">${I.cloud}${syncText()}</button>` : ''}
+  </div>`;
+}
+
+function syncText() {
+  const st = S.sync;
+  if (st.email) return st.state === 'synced' ? 'Verbunden · alles synchronisiert' : 'Verbunden · wird synchronisiert …';
+  if (st.state === 'unavailable') return 'Synchronisierung gerade nicht erreichbar';
+  return 'Geräte verbinden';
+}
+
+function vFamily() {
+  const st = S.sync;
+  const L = S.login;
+  let body;
+  if (!FIREBASE_CONFIG) {
+    body = '<div class="note">Die Synchronisierung ist noch nicht eingerichtet.</div>';
+  } else if (st.email) {
+    body = `<div class="note" style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-weight: 900; color: var(--ink)">Verbunden als ${esc(st.email)}</span>
+        <span>${st.state === 'synced' ? 'Alles ist synchronisiert.' : 'Wird synchronisiert …'}</span>
+        ${st.error ? `<span style="color: var(--red-ink)">${esc(st.error)}</span>` : ''}
+      </div>
+      <button class="b3d ghost" style="margin-top: 20px" data-act="sign-out">DIESES GERÄT ABMELDEN</button>`;
+  } else {
+    body = `<label class="label" for="email">E-Mail</label>
+      <input id="email" class="field" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" style="margin: 10px 0 18px" value="${esc(L.email)}" data-input="email">
+      <label class="label" for="pw">Familienpasswort</label>
+      <input id="pw" class="field" type="password" autocomplete="current-password" style="margin: 10px 0 14px" value="${esc(L.pw)}" data-input="pw">
+      ${L.msg ? `<div class="note" style="margin-bottom: 14px">${esc(L.msg)}</div>` : ''}
+      ${st.state === 'unavailable' ? `<div class="note" style="margin-bottom: 14px">${esc(st.error || '')}</div>` : ''}
+      <button class="b3d primary" data-act="sign-in">${L.busy ? 'BITTE WARTEN …' : 'ANMELDEN'}</button>
+      <button class="iconbtn" style="width: 100%; margin-top: 12px; font-weight: 800; color: var(--primary-dark)" data-act="reset-pw">Passwort vergessen?</button>`;
+  }
+  return `<div class="screen pad">
+    <button class="iconbtn" data-act="close-family" aria-label="Zurück">${I.x}</button>
+    <div class="scroll">
+      <h2 style="font-size: 28px; margin: 8px 0 8px">Geräte verbinden</h2>
+      <p class="muted" style="margin: 0 0 22px; font-size: 16px; line-height: 1.4">Melde jedes Gerät einmal mit dem Familienkonto an. Danach haben alle Geräte dieselben Profile, Sterne und dieselbe Familien-Liga.</p>
+      ${body}
     </div>
   </div>`;
 }
@@ -114,7 +176,7 @@ function vHome() {
   const top = `<div class="topbar">
     <button class="avatar" style="width: 44px; height: 44px; border: 0; font-size: 19px; background: ${p.color}" data-act="go" data-arg="profiles" aria-label="Profil wechseln">${esc(p.name.charAt(0).toUpperCase())}</button>
     <button class="chip" data-act="edit-profile" data-arg="${p.id}">Mathe · Kl. ${p.grade}${I.chevron}</button>
-    <span class="stat" style="margin-left: auto; color: var(--orange-ink)">${I.flame}${store.currentStreak(p)}</span>
+    <span class="stat" style="margin-left: auto; color: var(--orange-ink)">${I.flame}${p.streak}</span>
     <span class="stat" style="color: var(--primary-dark)">${I.star()}${fmt(p.xp)}</span>
   </div>`;
   if (!course) {
@@ -128,7 +190,7 @@ function vHome() {
   const ck = courseKey(p);
   const cur = currentTopicIndex(p, course);
   const curT = course.topics[cur];
-  const today = store.todayXp(p);
+  const today = p.todayXp;
   const dx = [-44, 0, 44, 0];
   let lastCh = -1;
   const path = course.topics.map((t, i) => {
@@ -273,13 +335,13 @@ function vResult() {
 
 function vLeague() {
   const p = me();
-  const rows = S.data.profiles
-    .map((x) => ({ x, pts: store.weekXp(x) }))
+  const rows = profiles()
+    .map((x) => ({ x, pts: x.weekXp }))
     .sort((a, b) => b.pts - a.pts)
     .map(({ x, pts }, i) => `<div class="row ${p && x.id === p.id ? 'me' : ''}">
       <span style="width: 24px; font-size: 18px; font-weight: 900; color: ${i === 0 ? 'var(--orange-ink)' : 'var(--muted)'}">${i + 1}</span>
       <span class="avatar" style="width: 46px; height: 46px; font-size: 20px; background: ${x.color}">${esc(x.name.charAt(0).toUpperCase())}</span>
-      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 900">${esc(x.name)}</span><span class="muted" style="font-size: 13px">Klasse ${x.grade} · ${I.flame.replace(/22/g, '14')} ${store.currentStreak(x)}</span></span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 900">${esc(x.name)}</span><span class="muted" style="font-size: 13px">Klasse ${x.grade} · ${I.flame.replace(/22/g, '14')} ${x.streak}</span></span>
       <span style="font-size: 17px; font-weight: 900; color: var(--primary-dark)">${pts} XP</span>
     </div>`).join('');
   return `<div class="screen">
@@ -301,8 +363,16 @@ function view() {
     case 'lesson': return vLesson();
     case 'result': return vResult();
     case 'league': return vLeague();
+    case 'family': return vFamily();
     default: return vProfiles();
   }
+}
+
+function softRender() {
+  // Nicht neu zeichnen, während jemand tippt – sonst springt der Cursor weg.
+  const a = document.activeElement;
+  if (a && a.tagName === 'INPUT') return;
+  render();
 }
 
 function render() {
@@ -353,10 +423,11 @@ function next() {
   const t = course.topics[L.topicIdx];
   const passed = L.firstOk >= L.total - 2;
   const earned = 5 + L.firstOk * 2 + (L.firstOk === L.total ? 5 : 0);
-  store.recordLesson(p, courseKey(p), t.id, L.level, earned, passed);
+  store.addLesson(S.data, p.id, courseKey(p), t.id, L.level, earned, passed);
   persist();
+  const after = me();
   S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, firstOk: L.firstOk, total: L.total,
-    stars: store.stars(p, courseKey(p), t.id), streak: store.currentStreak(p) };
+    stars: store.stars(after, courseKey(after), t.id), streak: after.streak };
   S.lesson = null;
   S.screen = 'result';
 }
@@ -370,26 +441,26 @@ function pressKey(k) {
 }
 
 const actions = {
-  'new-profile': () => { S.form = { id: null, name: '', grade: 4, color: COLORS[S.data.profiles.length % COLORS.length] }; S.back = S.screen; S.screen = 'edit'; },
-  'edit-profile': (id) => { const p = S.data.profiles.find((x) => x.id === id); S.form = { id, name: p.name, grade: p.grade, color: p.color }; S.back = S.screen; S.screen = 'edit'; },
-  'cancel-edit': () => { S.screen = S.data.profiles.length ? (S.back === 'home' && me() ? 'home' : 'profiles') : 'welcome'; },
+  'new-profile': () => { S.form = { id: null, name: '', grade: 4, color: COLORS[profiles().length % COLORS.length] }; S.back = S.screen; S.screen = 'edit'; },
+  'edit-profile': (id) => { const p = S.data.profiles[id]; S.form = { id, name: p.name, grade: p.grade, color: p.color }; S.back = S.screen; S.screen = 'edit'; },
+  'cancel-edit': () => { S.screen = profiles().length ? (S.back === 'home' && me() ? 'home' : 'profiles') : 'welcome'; },
   'form-grade': (n) => { S.form.grade = Number(n); },
   'form-color': (c) => { S.form.color = c; },
   'save-profile': () => {
     const name = S.form.name.trim();
     if (!name) { toast('Bitte einen Namen eingeben.'); return; }
-    if (S.form.id) Object.assign(S.data.profiles.find((x) => x.id === S.form.id), { name, grade: S.form.grade, color: S.form.color });
-    else { const p = store.newProfile(name, S.form.grade, S.form.color); S.data.profiles.push(p); }
+    if (S.form.id) store.updateProfile(S.data, S.form.id, { name, grade: S.form.grade, color: S.form.color });
+    else store.createProfile(S.data, name, S.form.grade, S.form.color);
     persist();
     S.screen = S.back === 'home' && me() ? 'home' : 'profiles';
   },
   'delete-profile': () => {
-    const p = S.data.profiles.find((x) => x.id === S.form.id);
-    if (!window.confirm(`Profil „${p.name}“ mit allem Lernstand löschen? Das kann nicht rückgängig gemacht werden.`)) return;
-    S.data.profiles = S.data.profiles.filter((x) => x.id !== p.id);
-    if (S.data.activeId === p.id) S.data.activeId = null;
+    const p = S.data.profiles[S.form.id];
+    const where = S.sync.email ? ' auf allen verbundenen Geräten' : '';
+    if (!window.confirm(`Profil „${p.name}“ mit allem Lernstand${where} löschen? Das kann nicht rückgängig gemacht werden.`)) return;
+    store.deleteProfile(S.data, p.id);
     persist();
-    S.screen = S.data.profiles.length ? 'profiles' : 'welcome';
+    S.screen = profiles().length ? 'profiles' : 'welcome';
   },
   'pick-profile': (id) => { S.data.activeId = id; persist(); S.screen = 'home'; S.sheet = null; },
   go: (screen) => { if ((screen === 'home' || screen === 'league') && !me()) screen = 'profiles'; S.screen = screen; S.sheet = null; },
@@ -400,6 +471,28 @@ const actions = {
   key: (k) => pressKey(k),
   check: () => check(),
   next: () => next(),
+  family: () => { S.back = S.screen; S.screen = 'family'; S.login.msg = null; },
+  'close-family': () => { S.screen = profiles().length ? (S.back === 'home' && me() ? 'home' : 'profiles') : 'welcome'; },
+  'sign-in': async () => {
+    if (S.login.busy) return;
+    S.login.busy = true; S.login.msg = null;
+    render();
+    const err = await sync.signIn(S.login.email, S.login.pw);
+    S.login.busy = false; S.login.msg = err;
+    if (!err) S.login.pw = '';
+    render();
+  },
+  'sign-out': async () => {
+    if (!window.confirm('Dieses Gerät abmelden? Der Lernstand bleibt auf dem Gerät gespeichert.')) return;
+    await sync.signOut();
+    render();
+  },
+  'reset-pw': async () => {
+    if (!S.login.email.trim()) { S.login.msg = 'Bitte zuerst oben die E-Mail eintragen.'; render(); return; }
+    const err = await sync.reset(S.login.email);
+    S.login.msg = err || 'Wir haben dir eine E-Mail zum Zurücksetzen des Passworts geschickt.';
+    render();
+  },
   'quit-lesson': () => { S.lesson = null; S.screen = 'home'; },
   scan: () => { S.keepScroll = true; toast('Arbeitsblatt scannen kommt in einer der nächsten Versionen.'); },
 };
@@ -414,7 +507,10 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('input', (e) => {
-  if (e.target.dataset.input === 'name' && S.form) S.form.name = e.target.value;
+  const k = e.target.dataset.input;
+  if (k === 'name' && S.form) S.form.name = e.target.value;
+  if (k === 'email') S.login.email = e.target.value;
+  if (k === 'pw') S.login.pw = e.target.value;
 });
 
 // Tastatur (z. B. iPad mit Tastatur)
@@ -434,6 +530,17 @@ document.addEventListener('keydown', (e) => {
 });
 
 render();
+
+if (FIREBASE_CONFIG) {
+  const boot = () => loadFirebase(FIREBASE_CONFIG)
+    .then((fb) => sync.start(fb))
+    .catch((e) => {
+      console.warn('Firebase nicht geladen', e);
+      sync.unavailable(e);
+      window.addEventListener('online', boot, { once: true });
+    });
+  boot();
+}
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
