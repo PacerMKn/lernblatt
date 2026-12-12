@@ -1,0 +1,440 @@
+import { LEVELS, courseFor } from './curriculum.js';
+import { makeLesson, fmt } from './generators.js';
+import * as store from './store.js';
+
+const COLORS = ['#4F5BD5', '#D9572B', '#1A7F54', '#7A5BA8', '#C93A42', '#0E7490'];
+const LESSON_SIZE = 6;
+const DAILY_GOAL = 20;
+
+const I = {
+  flame: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z" fill="#F28C18"/></svg>',
+  star: (fill = '#4F5BD5', s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z" fill="${fill}"/></svg>`,
+  check: (s = 34) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  camera: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+  home: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+  trophy: (s = 26, c = 'currentColor', w = 2.2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  user: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  x: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  chevron: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  book: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  logo: '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l4 4v16H6z" fill="#4F5BD5"/><path d="M12 9.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" fill="#fff"/></svg>',
+};
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const S = {
+  data: store.load(),
+  screen: 'profiles',
+  sheet: null,
+  lesson: null,
+  result: null,
+  form: null,
+  toast: null,
+};
+if (!S.data.profiles.length) S.screen = 'welcome';
+
+const me = () => S.data.profiles.find((p) => p.id === S.data.activeId) || null;
+const courseKey = (p) => `mathe-${p.grade}`;
+const persist = () => store.save(S.data);
+
+function currentTopicIndex(p, course) {
+  const i = course.topics.findIndex((t) => store.stars(p, courseKey(p), t.id) < 3);
+  return i === -1 ? course.topics.length - 1 : i;
+}
+
+function toast(text) {
+  S.toast = text;
+  render();
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { S.toast = null; render(); }, 2400);
+}
+
+/* ---------------- Bildschirme ---------------- */
+
+function vWelcome() {
+  return `<div class="screen pad" style="background: var(--soft); text-align: center">
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+      <div class="brand" style="font-size: 34px">${I.logo.replace(/30/g, '56')}LernBlatt</div>
+      <p class="muted" style="font-size: 18px; max-width: 320px; margin: 0; line-height: 1.4">Üben wie im Schulbuch – mit Sternen, Tagesserie und Familien-Liga.</p>
+    </div>
+    <button class="b3d primary" data-act="new-profile">ERSTES PROFIL ANLEGEN</button>
+  </div>`;
+}
+
+function vProfiles() {
+  const cards = S.data.profiles.map((p) => `
+    <div style="display: flex; gap: 8px; align-items: stretch">
+      <button class="card-btn" data-act="pick-profile" data-arg="${p.id}">
+        <span class="avatar" style="width: 60px; height: 60px; font-size: 28px; background: ${p.color}">${esc(p.name.charAt(0).toUpperCase())}</span>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 21px; font-weight: 900">${esc(p.name)}</span><span class="muted" style="font-size: 15px">Klasse ${p.grade} · ${fmt(p.xp)} XP</span></span>
+        <span class="stat" style="color: var(--orange-ink)">${I.flame}${store.currentStreak(p)}</span>
+      </button>
+      <button class="iconbtn" data-act="edit-profile" data-arg="${p.id}" aria-label="${esc(p.name)} bearbeiten" style="height: auto; font-size: 22px; font-weight: 900">⋯</button>
+    </div>`).join('');
+  return `<div class="screen pad" style="background: var(--soft)">
+    <div class="brand">${I.logo}LernBlatt</div>
+    <h1 style="font-size: 30px; text-align: center; margin: 32px 0 6px">Wer lernt heute?</h1>
+    <p class="muted" style="text-align: center; margin: 0 0 24px; font-size: 16px">Wähle dein Profil</p>
+    <div class="scroll" style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px">
+      ${cards}
+      <button class="dashed" data-act="new-profile">+ Profil hinzufügen</button>
+    </div>
+  </div>`;
+}
+
+function vEdit() {
+  const f = S.form;
+  const grades = [1, 2, 3, 4].map((n) => `<button class="choice ${f.grade === n ? 'on' : ''}" data-act="form-grade" data-arg="${n}">${n}.</button>`).join('');
+  const swatches = COLORS.map((c) => `<button class="swatch ${f.color === c ? 'on' : ''}" style="background: ${c}" data-act="form-color" data-arg="${c}" aria-label="Farbe ${c}"></button>`).join('');
+  return `<div class="screen pad">
+    <button class="iconbtn" data-act="cancel-edit" aria-label="Zurück">${I.x}</button>
+    <div class="scroll">
+      <h2 style="font-size: 28px; margin: 8px 0 20px">${f.id ? 'Profil bearbeiten' : 'Neues Profil'}</h2>
+      <label class="label" for="name">Name</label>
+      <input id="name" class="field" style="margin: 10px 0 22px" maxlength="20" autocomplete="off" placeholder="z. B. Mia" value="${esc(f.name)}" data-input="name">
+      <div class="label" style="margin-bottom: 10px">Klasse</div>
+      <div class="grid4">${grades}</div>
+      ${f.grade !== 4 ? '<p class="muted" style="font-size: 14px; margin: 10px 0 0">Bisher gibt es Aufgaben für Mathe Klasse 4. Weitere Klassen folgen.</p>' : ''}
+      <div class="label" style="margin: 22px 0 10px">Farbe</div>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap">${swatches}</div>
+      ${f.id ? '<button class="b3d ghost" style="margin-top: 32px; color: var(--red)" data-act="delete-profile">PROFIL LÖSCHEN</button>' : ''}
+    </div>
+    <div style="padding-top: 16px"><button class="b3d primary" data-act="save-profile">SPEICHERN</button></div>
+  </div>`;
+}
+
+function nav(active) {
+  const b = (act, label, icon) => `<button class="${active === act ? 'on' : ''}" data-act="go" data-arg="${act}">${icon}${label}</button>`;
+  return `<div class="nav">${b('home', 'Lernen', I.home)}${b('league', 'Liga', I.trophy())}${b('profiles', 'Profile', I.user)}</div>`;
+}
+
+function vHome() {
+  const p = me();
+  const course = courseFor(p.grade);
+  const top = `<div class="topbar">
+    <button class="avatar" style="width: 44px; height: 44px; border: 0; font-size: 19px; background: ${p.color}" data-act="go" data-arg="profiles" aria-label="Profil wechseln">${esc(p.name.charAt(0).toUpperCase())}</button>
+    <button class="chip" data-act="edit-profile" data-arg="${p.id}">Mathe · Kl. ${p.grade}${I.chevron}</button>
+    <span class="stat" style="margin-left: auto; color: var(--orange-ink)">${I.flame}${store.currentStreak(p)}</span>
+    <span class="stat" style="color: var(--primary-dark)">${I.star()}${fmt(p.xp)}</span>
+  </div>`;
+  if (!course) {
+    return `<div class="screen">${top}
+      <div class="scroll pad" style="padding-top: 40px; text-align: center">
+        <h2 style="font-size: 24px">Klasse ${p.grade} kommt bald</h2>
+        <p class="muted" style="font-size: 16px; line-height: 1.4">Bisher gibt es Aufgaben für Mathe Klasse 4. Du kannst die Klasse im Profil ändern.</p>
+        <button class="b3d primary" style="margin-top: 16px" data-act="edit-profile" data-arg="${p.id}">PROFIL BEARBEITEN</button>
+      </div>${nav('home')}</div>`;
+  }
+  const ck = courseKey(p);
+  const cur = currentTopicIndex(p, course);
+  const curT = course.topics[cur];
+  const today = store.todayXp(p);
+  const dx = [-44, 0, 44, 0];
+  let lastCh = -1;
+  const path = course.topics.map((t, i) => {
+    let head = '';
+    if (t.ch !== lastCh) { lastCh = t.ch; head = `<div class="chapter"><span></span>${esc(course.chapters[t.ch])}<span></span></div>`; }
+    const st = store.stars(p, ck, t.id);
+    const full = st >= 3;
+    const isCur = i === cur && !full;
+    const active = st > 0 || isCur;
+    const bg = full ? 'var(--green)' : active ? 'var(--primary)' : '#fff';
+    const sh = full ? 'var(--green-dark)' : active ? 'var(--primary-dark)' : 'var(--line)';
+    const border = active || full ? '0' : '3px solid var(--line)';
+    const starsHtml = [0, 1, 2].map((k) => I.star(k < st ? '#F28C18' : '#DCE0F0', 16)).join('');
+    return `${head}<div class="topic" style="transform: translateX(${dx[i % 4]}px)">
+      ${isCur ? '<div class="bubble">Hier geht\'s weiter</div>' : ''}
+      <button class="node" style="background: ${bg}; box-shadow: 0 6px 0 ${sh}; border: ${border}; color: ${active ? '#fff' : 'var(--primary-dark)'}" data-act="open-topic" data-arg="${i}" aria-label="${esc(t.title)}">${full ? I.check() : i + 1}</button>
+      <div style="display: flex; gap: 2px; margin-top: 4px">${starsHtml}</div>
+      <div class="topic-title">${esc(t.title)}</div>
+      <div class="muted" style="font-size: 13px">S. ${t.pages}</div>
+    </div>`;
+  }).join('');
+  return `<div class="screen">${top}
+    <div class="scroll" style="padding: 16px 20px 28px">
+      <div class="hero">
+        <div style="font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px">Weiter mit</div>
+        <div style="font-size: 21px; font-weight: 900; margin: 2px 0">${esc(curT.title)}</div>
+        <div style="font-size: 14px; font-weight: 700">${esc(course.book)} · S. ${curT.pages}</div>
+        <div class="hero-btns">
+          <button style="border: 0; background: #fff; color: var(--primary-dark); box-shadow: 0 3px 0 #2E3690" data-act="open-topic" data-arg="${cur}">ÜBEN</button>
+          <button style="border: 2px solid #fff; background: transparent; color: #fff" data-act="scan">${I.camera}Blatt scannen</button>
+        </div>
+      </div>
+      <div class="goal">
+        <span style="font-weight: 800; font-size: 15px">Tagesziel</span>
+        <div class="bar"><div style="width: ${Math.min(100, Math.round((today / DAILY_GOAL) * 100))}%; background: var(--orange)"></div></div>
+        <span class="muted" style="font-size: 14px">${Math.min(today, DAILY_GOAL)} / ${DAILY_GOAL} XP</span>
+      </div>
+      <div class="path">${path}</div>
+    </div>
+    ${nav('home')}
+    ${S.sheet !== null ? vSheet(p, course) : ''}
+  </div>`;
+}
+
+function vSheet(p, course) {
+  const t = course.topics[S.sheet];
+  const st = store.stars(p, courseKey(p), t.id);
+  const levels = LEVELS.map((lv, k) => {
+    const done = k < st;
+    const next = k === st;
+    return `<button class="level ${next ? 'next' : ''}" data-act="start" data-arg="${S.sheet}:${k}">
+      <span style="width: 14px; height: 40px; border-radius: 7px; background: ${lv.color}; flex-shrink: 0"></span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name}</span><span class="muted" style="font-size: 14px">${lv.desc}</span></span>
+      ${done ? `<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center">${I.check(20)}</span>`
+        : `<span class="pill" style="background: ${next ? 'var(--green)' : 'var(--tint)'}; color: ${next ? '#fff' : 'var(--primary-dark)'}">START</span>`}
+    </button>`;
+  }).join('');
+  return `<div class="backdrop">
+    <button class="tap" data-act="close-sheet" aria-label="Schließen"></button>
+    <div class="sheet">
+      <div class="grip"></div>
+      <div class="label" style="font-size: 13px">${esc(course.chapters[t.ch])}</div>
+      <div style="font-size: 25px; font-weight: 900; line-height: 1.2; margin: 2px 0 4px">${esc(t.title)}</div>
+      <div class="muted" style="display: flex; align-items: center; gap: 6px; font-size: 15px">${I.book}${esc(course.book)} · Seiten ${t.pages}</div>
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">${levels}</div>
+    </div>
+  </div>`;
+}
+
+function vLesson() {
+  const L = S.lesson;
+  const p = me();
+  const course = courseFor(p.grade);
+  const t = course.topics[L.topicIdx];
+  const lv = LEVELS[L.level];
+  const q = L.queue[L.pos];
+  const size = q.prompt.length > 70 ? 20 : q.prompt.length > 40 ? 23 : 27;
+  const progress = Math.round((L.solved / L.total) * 100);
+  let body = '';
+  if (q.type === 'mc') {
+    body = `<div style="display: flex; flex-direction: column; gap: 12px">${q.options.map((o, k) => {
+      let cls = '';
+      if (!L.checked && L.sel === k) cls = 'sel';
+      if (L.checked && o === q.answer) cls = 'right';
+      else if (L.checked && L.sel === k) cls = 'wrong';
+      return `<button class="opt ${cls}" data-act="pick" data-arg="${k}">${esc(o)}</button>`;
+    }).join('')}</div>`;
+  } else {
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del'];
+    body = `<div class="display" style="color: ${L.input ? 'var(--ink)' : '#B4B9CC'}">${L.input ? fmt(L.input) : '?'}</div>
+      <div class="keys" style="${L.checked ? 'display: none' : ''}">${keys.map((k) => `<button class="key" data-act="key" data-arg="${k}" aria-label="${k === 'del' ? 'Löschen' : k === 'C' ? 'Alles löschen' : k}">${k === 'del' ? '←' : k}</button>`).join('')}</div>`;
+  }
+  const canCheck = q.type === 'num' ? L.input !== '' : L.sel !== null;
+  const shown = q.type === 'num' ? fmt(q.answer) : q.answer;
+  const bottom = L.checked
+    ? `<div class="feedback ${L.ok ? 'ok' : 'no'}">
+        <div style="font-size: 21px; font-weight: 900">${L.ok ? (q.retry ? 'Jetzt klappt\'s!' : 'Super gemacht!') : `Richtig wäre: ${esc(shown)}`}</div>
+        <div style="font-size: 15px; font-weight: 700; margin: 4px 0 14px; line-height: 1.4">${esc(q.explain)}${!L.ok && !q.retry ? ' Die Aufgabe kommt gleich noch einmal.' : ''}</div>
+        <button class="b3d ${L.ok ? 'green' : 'red'}" data-act="next">WEITER</button>
+      </div>`
+    : `<div style="padding: 14px 0 calc(var(--bottom) + 24px)"><button class="b3d ${canCheck ? 'green' : 'off'}" data-act="check">PRÜFEN</button></div>`;
+  return `<div class="screen" style="padding: calc(var(--top) + 10px) 20px 0">
+    <div class="lesson-top">
+      <button class="iconbtn" data-act="quit-lesson" aria-label="Lektion beenden">${I.x}</button>
+      <div class="bar" style="height: 16px; border-radius: 8px"><div style="width: ${progress}%; background: #2BB673"></div></div>
+      <span class="muted" style="font-size: 15px; min-width: 36px; text-align: right">${Math.min(L.solved + (L.checked ? 0 : 1), L.total)}/${L.total}</span>
+    </div>
+    <div style="margin-top: 22px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+      <span class="tag" style="background: ${lv.color}">${lv.name}</span>
+      <span style="font-size: 14px; font-weight: 900; color: var(--primary)">${esc(t.title)}</span>
+    </div>
+    <div class="prompt" style="font-size: ${size}px">${q.retry ? '<span style="font-size: 14px; color: var(--orange-ink); display: block">Noch einmal:</span>' : ''}${esc(q.prompt)}</div>
+    ${body}
+    <div style="margin-top: auto">${bottom}</div>
+  </div>`;
+}
+
+function vResult() {
+  const R = S.result;
+  const lv = LEVELS[R.level];
+  const starsHtml = [0, 1, 2].map((k) => I.star(k < R.stars ? '#F28C18' : '#DCE0F0', 34)).join('');
+  const msg = R.passed
+    ? (R.firstOk === R.total ? 'Alles beim ersten Versuch richtig – stark!' : `${R.firstOk} von ${R.total} beim ersten Versuch richtig. Den Rest hast du beim zweiten Mal geschafft.`)
+    : `Für den Stern brauchst du ${R.total - 2} von ${R.total} beim ersten Versuch. Diesmal waren es ${R.firstOk} – probier's gleich noch einmal!`;
+  return `<div class="screen pad" style="align-items: center; text-align: center; padding-top: calc(var(--top) + 70px)">
+    <div class="trophy">${I.trophy(74, 'currentColor', 2)}</div>
+    <h2 style="font-size: 30px; margin: 22px 0 4px">${R.passed ? `${lv.name} geschafft!` : 'Fast geschafft!'}</h2>
+    <p class="muted" style="margin: 0; font-size: 16px">${esc(R.title)}</p>
+    <div style="display: flex; gap: 6px; margin-top: 14px">${starsHtml}</div>
+    <div class="tiles" style="margin-top: 22px">
+      <div class="tile"><span class="muted" style="font-size: 13px">XP</span><b style="color: var(--orange-ink)">+${R.earned}</b></div>
+      <div class="tile"><span class="muted" style="font-size: 13px">Richtig</span><b style="color: var(--green)">${R.firstOk}/${R.total}</b></div>
+      <div class="tile"><span class="muted" style="font-size: 13px">Serie</span><b style="color: var(--primary-dark)">${R.streak} ${R.streak === 1 ? 'Tag' : 'Tage'}</b></div>
+    </div>
+    <div class="note" style="margin-top: 20px; width: 100%">${esc(msg)}</div>
+    <div style="margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 12px">
+      ${R.passed ? '' : `<button class="b3d green" data-act="start" data-arg="${R.topicIdx}:${R.level}">NOCH EINMAL</button>`}
+      <button class="b3d primary" data-act="go" data-arg="home">WEITER</button>
+    </div>
+  </div>`;
+}
+
+function vLeague() {
+  const p = me();
+  const rows = S.data.profiles
+    .map((x) => ({ x, pts: store.weekXp(x) }))
+    .sort((a, b) => b.pts - a.pts)
+    .map(({ x, pts }, i) => `<div class="row ${p && x.id === p.id ? 'me' : ''}">
+      <span style="width: 24px; font-size: 18px; font-weight: 900; color: ${i === 0 ? 'var(--orange-ink)' : 'var(--muted)'}">${i + 1}</span>
+      <span class="avatar" style="width: 46px; height: 46px; font-size: 20px; background: ${x.color}">${esc(x.name.charAt(0).toUpperCase())}</span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 900">${esc(x.name)}</span><span class="muted" style="font-size: 13px">Klasse ${x.grade} · ${I.flame.replace(/22/g, '14')} ${store.currentStreak(x)}</span></span>
+      <span style="font-size: 17px; font-weight: 900; color: var(--primary-dark)">${pts} XP</span>
+    </div>`).join('');
+  return `<div class="screen">
+    <div style="background: var(--primary); color: #fff; padding: calc(var(--top) + 20px) 20px 18px; display: flex; align-items: center; gap: 14px">
+      ${I.trophy(44, '#FFD27A')}
+      <div><div style="font-size: 26px; font-weight: 900">Familien-Liga</div><div style="font-size: 14px; font-weight: 700">XP dieser Woche · startet montags neu</div></div>
+    </div>
+    <div class="note" style="margin: 16px 20px 6px; font-size: 14px">XP gibt es für jede geübte Lektion. Jede Klasse übt ihre eigenen Aufgaben, so haben alle die gleiche Chance.</div>
+    <div class="scroll" style="padding: 6px 20px; display: flex; flex-direction: column; gap: 6px">${rows}</div>
+    ${nav('league')}
+  </div>`;
+}
+
+function view() {
+  switch (S.screen) {
+    case 'welcome': return vWelcome();
+    case 'edit': return vEdit();
+    case 'home': return vHome();
+    case 'lesson': return vLesson();
+    case 'result': return vResult();
+    case 'league': return vLeague();
+    default: return vProfiles();
+  }
+}
+
+function render() {
+  const app = document.getElementById('app');
+  const scroller = app.querySelector('.scroll');
+  const keep = S.keepScroll && scroller ? scroller.scrollTop : 0;
+  app.innerHTML = view() + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : '');
+  if (S.keepScroll) { const s = app.querySelector('.scroll'); if (s) s.scrollTop = keep; }
+  S.keepScroll = false;
+}
+
+/* ---------------- Aktionen ---------------- */
+
+function startLesson(topicIdx, level) {
+  const p = me();
+  const t = courseFor(p.grade).topics[topicIdx];
+  const queue = makeLesson(t.gen, level, LESSON_SIZE);
+  S.lesson = { topicIdx, level, queue, pos: 0, total: queue.length, solved: 0, firstOk: 0, sel: null, input: '', checked: false, ok: false };
+  S.sheet = null;
+  S.screen = 'lesson';
+}
+
+function check() {
+  const L = S.lesson;
+  if (L.checked) return;
+  const q = L.queue[L.pos];
+  const a = q.type === 'num' ? L.input : L.sel !== null ? q.options[L.sel] : '';
+  if (a === '') return;
+  L.ok = a === q.answer;
+  L.checked = true;
+  if (L.ok) {
+    L.solved++;
+    if (!q.retry) L.firstOk++;
+  } else if (!q.retry) {
+    const copy = { ...q, retry: true };
+    if (copy.options) copy.options = copy.options.slice().sort(() => Math.random() - 0.5);
+    L.queue.push(copy);
+  }
+}
+
+function next() {
+  const L = S.lesson;
+  L.pos++;
+  L.sel = null; L.input = ''; L.checked = false; L.ok = false;
+  if (L.pos < L.queue.length) return;
+  const p = me();
+  const course = courseFor(p.grade);
+  const t = course.topics[L.topicIdx];
+  const passed = L.firstOk >= L.total - 2;
+  const earned = 5 + L.firstOk * 2 + (L.firstOk === L.total ? 5 : 0);
+  store.recordLesson(p, courseKey(p), t.id, L.level, earned, passed);
+  persist();
+  S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, firstOk: L.firstOk, total: L.total,
+    stars: store.stars(p, courseKey(p), t.id), streak: store.currentStreak(p) };
+  S.lesson = null;
+  S.screen = 'result';
+}
+
+function pressKey(k) {
+  const L = S.lesson;
+  if (!L || L.checked) return;
+  if (k === 'C') L.input = '';
+  else if (k === 'del') L.input = L.input.slice(0, -1);
+  else if (L.input.length < 7 && !(L.input === '' && k === '0')) L.input += k;
+}
+
+const actions = {
+  'new-profile': () => { S.form = { id: null, name: '', grade: 4, color: COLORS[S.data.profiles.length % COLORS.length] }; S.back = S.screen; S.screen = 'edit'; },
+  'edit-profile': (id) => { const p = S.data.profiles.find((x) => x.id === id); S.form = { id, name: p.name, grade: p.grade, color: p.color }; S.back = S.screen; S.screen = 'edit'; },
+  'cancel-edit': () => { S.screen = S.data.profiles.length ? (S.back === 'home' && me() ? 'home' : 'profiles') : 'welcome'; },
+  'form-grade': (n) => { S.form.grade = Number(n); },
+  'form-color': (c) => { S.form.color = c; },
+  'save-profile': () => {
+    const name = S.form.name.trim();
+    if (!name) { toast('Bitte einen Namen eingeben.'); return; }
+    if (S.form.id) Object.assign(S.data.profiles.find((x) => x.id === S.form.id), { name, grade: S.form.grade, color: S.form.color });
+    else { const p = store.newProfile(name, S.form.grade, S.form.color); S.data.profiles.push(p); }
+    persist();
+    S.screen = S.back === 'home' && me() ? 'home' : 'profiles';
+  },
+  'delete-profile': () => {
+    const p = S.data.profiles.find((x) => x.id === S.form.id);
+    if (!window.confirm(`Profil „${p.name}“ mit allem Lernstand löschen? Das kann nicht rückgängig gemacht werden.`)) return;
+    S.data.profiles = S.data.profiles.filter((x) => x.id !== p.id);
+    if (S.data.activeId === p.id) S.data.activeId = null;
+    persist();
+    S.screen = S.data.profiles.length ? 'profiles' : 'welcome';
+  },
+  'pick-profile': (id) => { S.data.activeId = id; persist(); S.screen = 'home'; S.sheet = null; },
+  go: (screen) => { if ((screen === 'home' || screen === 'league') && !me()) screen = 'profiles'; S.screen = screen; S.sheet = null; },
+  'open-topic': (i) => { S.sheet = Number(i); S.keepScroll = true; },
+  'close-sheet': () => { S.sheet = null; S.keepScroll = true; },
+  start: (arg) => { const [t, l] = arg.split(':').map(Number); startLesson(t, l); },
+  pick: (k) => { if (!S.lesson.checked) S.lesson.sel = Number(k); },
+  key: (k) => pressKey(k),
+  check: () => check(),
+  next: () => next(),
+  'quit-lesson': () => { S.lesson = null; S.screen = 'home'; },
+  scan: () => { S.keepScroll = true; toast('Arbeitsblatt scannen kommt in einer der nächsten Versionen.'); },
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const fn = actions[el.dataset.act];
+  if (!fn) return;
+  fn(el.dataset.arg);
+  if (el.dataset.act !== 'scan') render();
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.input === 'name' && S.form) S.form.name = e.target.value;
+});
+
+// Tastatur (z. B. iPad mit Tastatur)
+document.addEventListener('keydown', (e) => {
+  if (S.screen !== 'lesson' || !S.lesson) return;
+  const L = S.lesson;
+  const q = L.queue[L.pos];
+  if (e.key === 'Enter') { L.checked ? next() : check(); render(); return; }
+  if (q.type === 'num') {
+    if (/^\d$/.test(e.key)) pressKey(e.key);
+    else if (e.key === 'Backspace') pressKey('del');
+    else return;
+  } else if (/^[1-4]$/.test(e.key) && Number(e.key) <= q.options.length && !L.checked) {
+    L.sel = Number(e.key) - 1;
+  } else return;
+  render();
+});
+
+render();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
