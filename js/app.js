@@ -229,7 +229,6 @@ function vHome() {
         <div style="font-size: 14px; font-weight: 700">${esc(course.book)} · S. ${curT.pages}</div>
         <div class="hero-btns">
           <button style="border: 0; background: #fff; color: var(--primary-dark); box-shadow: 0 3px 0 #2E3690" data-act="open-topic" data-arg="${cur}">ÜBEN</button>
-          <button style="border: 2px solid #fff; background: transparent; color: #fff" data-act="scan">${I.camera}Blatt scannen</button>
         </div>
       </div>
       <div class="goal">
@@ -606,7 +605,6 @@ const actions = {
     S.keepScroll = true;
   },
   'quit-lesson': () => { S.lesson = null; S.screen = 'home'; },
-  scan: () => { S.keepScroll = true; toast('Arbeitsblatt scannen kommt in einer der nächsten Versionen.'); },
 };
 
 document.addEventListener('click', (e) => {
@@ -615,7 +613,7 @@ document.addEventListener('click', (e) => {
   const fn = actions[el.dataset.act];
   if (!fn) return;
   fn(el.dataset.arg);
-  if (el.dataset.act !== 'scan') render();
+  render();
 });
 
 document.addEventListener('input', (e) => {
