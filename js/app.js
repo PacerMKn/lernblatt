@@ -347,7 +347,7 @@ function vBadges() {
         : `<button class="buy ${can ? '' : 'off'}" data-act="buy" data-arg="${id}" aria-label="${it.title} für ${it.cost} Diamanten kaufen">${I.diamond(18)}${it.cost}</button>`}
     </div>`;
   }).join('');
-  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Fehlerfrei: '#7A5BA8', Extra: '#3E8424' };
+  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Fehlerfrei: '#7A5BA8' };
   const groups = [...new Set(store.BADGES.map((b) => b.group))].map((g) => {
     const tiles = p.badges.filter((b) => b.group === g).map((b) => `<div class="badge ${b.reached ? 'on' : ''}">
         <span class="disc" style="background: ${b.reached ? COLORS_G[g] : '#E6E8F2'}; color: ${b.reached ? '#fff' : '#8A90A8'}">${b.need}</span>

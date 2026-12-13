@@ -90,16 +90,14 @@ function setup() {
   assert.equal(view(3).freezes, 2);
 }
 
-/* Themen mit drei Sternen und Extra-Stufen */
+/* Themen mit drei Sternen; für Extra-Stufen gibt es kein eigenes Abzeichen */
 {
   const { lesson, view } = setup();
   lesson(1, { level: 0 }); lesson(1, { level: 1 }); lesson(1, { level: 2 });
-  lesson(2, { level: 2 }); // Wiederholung zählt nicht als neue Extra-Stufe
-  const v = view(2);
+  const v = view(1);
   assert.equal(v.metrics.mastered, 1);
-  assert.equal(v.metrics.extras, 1);
   assert.ok(v.badges.find((b) => b.id === 'topics1').reached);
-  assert.ok(v.badges.find((b) => b.id === 'extra1').reached);
+  assert.ok(!v.badges.some((b) => b.group === 'Extra'));
 }
 
 console.log('Belohnungen in Ordnung.');

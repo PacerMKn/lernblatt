@@ -113,7 +113,6 @@ export const BADGES = [
   ...[10, 50, 100, 250, 500].map((n) => ({ id: `lessons${n}`, group: 'Lektionen', metric: 'passed', need: n, title: `${n} Lektionen` })),
   ...[1, 3, 6, 12].map((n) => ({ id: `topics${n}`, group: 'Themen', metric: 'mastered', need: n, title: n === 1 ? 'Erstes Thema mit 3 Sternen' : `${n} Themen mit 3 Sternen` })),
   ...[1, 10, 25].map((n) => ({ id: `perfect${n}`, group: 'Fehlerfrei', metric: 'perfect', need: n, title: n === 1 ? 'Erste fehlerfreie Lektion' : `${n} fehlerfreie Lektionen` })),
-  ...[1, 10].map((n) => ({ id: `extra${n}`, group: 'Extra', metric: 'extras', need: n, title: n === 1 ? 'Erste Extra-Stufe' : `${n} Extra-Stufen` })),
 ];
 
 export function addLesson(data, pid, course, topic, level, passed, ok = null, total = null) {
@@ -148,7 +147,6 @@ export function derive(data, pid, now = new Date()) {
   const perDay = {};
   let passedCount = 0;
   let perfect = 0;
-  let extras = 0;
   let spent = 0;
   const boosts = {};
   const freezeBuys = [];
@@ -183,7 +181,6 @@ export function derive(data, pid, now = new Date()) {
         pts = base + boost + bonus;
         points[ev.id] = { base, boost, bonus, repeat, nth: ev.passed ? perDay[ev.day] : 0 };
         if (ev.passed && ev.ok === ev.total && ev.total) perfect++;
-        if (ev.passed && ev.level === 2 && !repeat) extras++;
       } else {
         pts = ev.earned || 0;
         points[ev.id] = { base: pts, boost: 0, bonus: 0, repeat: false, nth: 0 };
@@ -215,7 +212,7 @@ export function derive(data, pid, now = new Date()) {
 
   const goalDays = Object.values(dayXp).filter((x) => x >= POINTS.dailyGoal).length;
   const mastered = Object.values(prog).filter((v) => v >= 3).length;
-  const metrics = { maxStreak, goalDays, passed: passedCount, mastered, perfect, extras };
+  const metrics = { maxStreak, goalDays, passed: passedCount, mastered, perfect };
   const badges = BADGES.map((b) => ({ ...b, value: Math.min(metrics[b.metric], b.need), reached: metrics[b.metric] >= b.need }));
   const diamonds = goalDays * DIAMONDS.perGoal + badges.filter((b) => b.reached).length * DIAMONDS.perBadge - spent;
 
