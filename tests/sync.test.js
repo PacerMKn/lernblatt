@@ -16,7 +16,7 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
     data.events[id] = { id, pid, kind: 'lesson', v: 2, ts: date.getTime() + seq++, day: store.dayKey(date), week: store.weekKey(date), course: 'mathe-4', topic, level, passed };
   };
   add(at(2026, 12, 7)); // Montag: Basis 20
-  add(at(2026, 12, 8)); // 20
+  add(at(2026, 12, 8)); // Basis wiederholt: 15
   add(at(2026, 12, 9), 'runden', 1); // Training 22
   add(at(2026, 12, 9), 'runden', 2, false); // nicht bestanden: 5, kein Tagesbonus
   add(at(2026, 12, 9), 'sach', 0); // 2. bestandene heute: 20 + 5
@@ -25,12 +25,15 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
   let v = store.derive(data, pid, at(2026, 12, 9));
   assert.equal(v.streak, 3);
   assert.equal(v.todayXp, 22 + 5 + 25 + 32 + 24);
-  assert.equal(v.xp, 40 + 108);
-  assert.equal(v.weekXp, 148);
+  assert.equal(v.xp, 35 + 108);
+  assert.equal(v.weekXp, 143);
+  add(at(2026, 12, 9), 'sach', 0); // Wiederholung, 5. Lektion heute: 15
+  v = store.derive(data, pid, at(2026, 12, 9));
+  assert.equal(v.todayXp, 108 + 15);
   // Alte Lektionen (vor Version 2) behalten ihre gespeicherten Punkte.
   data.events.old = { id: 'old', pid, kind: 'lesson', ts: at(2026, 12, 1).getTime(), day: '2026-12-01', week: store.weekKey(at(2026, 12, 1)), course: 'mathe-4', topic: 'wdh', level: 0, earned: 13, passed: true };
   v = store.derive(data, pid, at(2026, 12, 9));
-  assert.equal(v.xp, 161);
+  assert.equal(v.xp, 35 + 123 + 13);
   assert.equal(v.prog['mathe-4/runden'], 2, 'nicht bestandene Lektion gibt keinen Stern');
   v = store.derive(data, pid, at(2026, 12, 10));
   assert.equal(v.streak, 3, 'Serie hält bis zum Ende des Folgetags');
@@ -89,7 +92,8 @@ const settle = async () => { for (let i = 0; i < 40; i++) await tick(); };
   const b = device({ profiles: {}, events: {}, activeId: null });
   const mia2 = store.createProfile(b.data, 'mia ', 4, '#D9572B');
   b.data.activeId = mia2;
-  store.addLesson(b.data, mia2, 'mathe-4', 'runden', 1, true); // 22 XP, 2. heute: +5
+  const evB = store.addLesson(b.data, mia2, 'mathe-4', 'runden', 1, true); // 22 XP, 2. heute: +5
+  b.data.events[evB].ts += 1000; // eindeutig nach der Lektion auf A
 
   a.sync.start(server.adapter(user));
   await settle();
@@ -113,7 +117,7 @@ const settle = async () => { for (let i = 0; i < 40; i++) await tick(); };
 
   // Beide üben gleichzeitig ohne Netz-Konflikt: Ereignisse addieren sich.
   store.addLesson(a.data, mia, 'mathe-4', 'sach', 0, true); a.sync.push();
-  store.addLesson(b.data, mia, 'mathe-4', 'sach', 1, true); b.sync.push();
+  const evB2 = store.addLesson(b.data, mia, 'mathe-4', 'sach', 1, true); b.data.events[evB2].ts += 2000; b.sync.push();
   await settle();
   // 3. Lektion heute: 20 + 10, 4.: 22 ohne Bonus – egal auf welchem Gerät
   assert.equal(store.derive(a.data, mia).xp, 97 + 30 + 22);

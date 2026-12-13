@@ -91,7 +91,8 @@ export function deleteProfile(data, id) {
 
 // Punkteregeln (gelten für Lektionen ab Version 2; ältere behalten ihre gespeicherten Punkte).
 export const POINTS = {
-  level: [20, 22, 24], // Basis, Training, Extra – bestanden
+  level: [20, 22, 24], // Basis, Training, Extra – zum ersten Mal bestanden
+  repeat: 15, // Stufe, die schon einmal bestanden wurde
   notPassed: 5, // nicht bestanden: kleine Anerkennung, zählt nicht für den Tagesbonus
   dayBonus: { 2: 5, 3: 10 }, // 2. und 3. bestandene Lektion am Tag
 };
@@ -132,10 +133,11 @@ export function derive(data, pid, now = new Date()) {
       let pts;
       if (ev.passed) perDay[ev.day] = (perDay[ev.day] || 0) + 1;
       if (ev.v === 2) {
-        const base = ev.passed ? POINTS.level[ev.level] : POINTS.notPassed;
+        const repeat = ev.passed && (prog[`${ev.course}/${ev.topic}`] || 0) > ev.level;
+        const base = !ev.passed ? POINTS.notPassed : repeat ? POINTS.repeat : POINTS.level[ev.level];
         const bonus = ev.passed ? POINTS.dayBonus[perDay[ev.day]] || 0 : 0;
         pts = base + bonus;
-        points[ev.id] = { base, bonus, nth: ev.passed ? perDay[ev.day] : 0 };
+        points[ev.id] = { base, bonus, repeat, nth: ev.passed ? perDay[ev.day] : 0 };
       } else {
         pts = ev.earned || 0;
         points[ev.id] = { base: pts, bonus: 0, nth: 0 };

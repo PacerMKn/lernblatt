@@ -243,7 +243,7 @@ function vSheet(p, course) {
     const next = k === st;
     return `<button class="level ${next ? 'next' : ''}" data-act="start" data-arg="${S.sheet}:${k}">
       <span style="width: 14px; height: 40px; border-radius: 7px; background: ${lv.color}; flex-shrink: 0"></span>
-      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name} <span style="font-size: 14px; color: var(--orange-ink)">· ${store.POINTS.level[k]} XP</span></span><span class="muted" style="font-size: 14px">${lv.desc}</span></span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name} <span style="font-size: 14px; color: var(--orange-ink)">· ${done ? store.POINTS.repeat : store.POINTS.level[k]} XP</span></span><span class="muted" style="font-size: 14px">${lv.desc}</span></span>
       ${done ? `<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center">${I.check(20)}</span>`
         : `<span class="pill" style="background: ${next ? 'var(--green)' : 'var(--tint)'}; color: ${next ? '#fff' : 'var(--primary-dark)'}">START</span>`}
     </button>`;
@@ -316,7 +316,8 @@ function pointsLine(R) {
   if (!R.passed) return `${R.pts.base} XP fürs Dranbleiben. Bestanden gibt es ${store.POINTS.level[R.level]} XP.`;
   const next = { 1: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[2]} Bonus.`, 2: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[3]} Bonus.` }[R.pts.nth] || '';
   const bonus = R.pts.bonus ? ` + ${R.pts.bonus} Tagesbonus (${R.pts.nth}. Lektion heute)` : '';
-  return `${R.pts.base} XP für ${lv}${bonus}. ${next}`.trim();
+  const what = R.pts.repeat ? `die Wiederholung von ${lv}` : lv;
+  return `${R.pts.base} XP für ${what}${bonus}. ${next}`.trim();
 }
 
 function vResult() {
@@ -361,7 +362,7 @@ function vLeague() {
       ${I.trophy(44, '#FFD27A')}
       <div><div style="font-size: 26px; font-weight: 900">Familien-Liga</div><div style="font-size: 14px; font-weight: 700">XP dieser Woche · startet montags neu</div></div>
     </div>
-    <div class="note" style="margin: 16px 20px 6px; font-size: 14px">Jede bestandene Lektion gibt XP: Basis 20, Training 22, Extra 24. Die 2. Lektion am Tag bringt +5, die 3. sogar +10. Jede Klasse übt ihre eigenen Aufgaben, so haben alle die gleiche Chance.</div>
+    <div class="note" style="margin: 16px 20px 6px; font-size: 14px">Jede bestandene Lektion gibt XP: Basis 20, Training 22, Extra 24, Wiederholungen 15. Die 2. Lektion am Tag bringt +5, die 3. sogar +10. Jede Klasse übt ihre eigenen Aufgaben, so haben alle die gleiche Chance.</div>
     <div class="scroll" style="padding: 6px 20px; display: flex; flex-direction: column; gap: 6px">${rows}</div>
     ${nav('league')}
   </div>`;
