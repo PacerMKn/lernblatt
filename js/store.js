@@ -95,15 +95,41 @@ export const POINTS = {
   repeat: 15, // Stufe, die schon einmal bestanden wurde
   notPassed: 5, // nicht bestanden: kleine Anerkennung, zählt nicht für den Tagesbonus
   dayBonus: { 2: 5, 3: 10 }, // 2. und 3. bestandene Lektion am Tag
+  dailyGoal: 60,
 };
 
-export function addLesson(data, pid, course, topic, level, passed) {
+// Diamanten und Shop
+export const DIAMONDS = { perGoal: 1, perBadge: 3 };
+export const SHOP = {
+  freeze: { cost: 5, title: 'Serienschutz', desc: 'Rettet deine Serie, wenn du einen Tag nicht übst.', max: 2 },
+  plus5: { cost: 3, title: '+5 für heute', desc: 'Jede bestandene Lektion heute gibt 5 XP mehr.' },
+  double: { cost: 10, title: 'Doppelte XP heute', desc: 'Die XP für bestandene Lektionen heute zählen doppelt (ohne Tagesbonus).' },
+};
+
+// Meilensteine: jeweils Kennzahl und Zielwert
+export const BADGES = [
+  ...[3, 7, 14, 30, 50, 100].map((n) => ({ id: `streak${n}`, group: 'Serie', metric: 'maxStreak', need: n, title: `${n} Tage Serie` })),
+  ...[1, 10, 25, 50, 100].map((n) => ({ id: `goal${n}`, group: 'Tagesziel', metric: 'goalDays', need: n, title: n === 1 ? 'Erstes Tagesziel' : `${n}× Tagesziel` })),
+  ...[10, 50, 100, 250, 500].map((n) => ({ id: `lessons${n}`, group: 'Lektionen', metric: 'passed', need: n, title: `${n} Lektionen` })),
+  ...[1, 3, 6, 12].map((n) => ({ id: `topics${n}`, group: 'Themen', metric: 'mastered', need: n, title: n === 1 ? 'Erstes Thema mit 3 Sternen' : `${n} Themen mit 3 Sternen` })),
+  ...[1, 10, 25].map((n) => ({ id: `perfect${n}`, group: 'Fehlerfrei', metric: 'perfect', need: n, title: n === 1 ? 'Erste fehlerfreie Lektion' : `${n} fehlerfreie Lektionen` })),
+  ...[1, 10].map((n) => ({ id: `extra${n}`, group: 'Extra', metric: 'extras', need: n, title: n === 1 ? 'Erste Extra-Stufe' : `${n} Extra-Stufen` })),
+];
+
+export function addLesson(data, pid, course, topic, level, passed, ok = null, total = null) {
   const now = new Date();
   const id = newId('e');
   data.events[id] = {
     id, pid, kind: 'lesson', ts: now.getTime(), day: dayKey(now), week: weekKey(now),
-    course, topic, level, passed, v: 2, synced: false,
+    course, topic, level, passed, ok, total, v: 2, synced: false,
   };
+  return id;
+}
+
+export function addPurchase(data, pid, item) {
+  const now = new Date();
+  const id = newId('k');
+  data.events[id] = { id, pid, kind: 'purchase', item, ts: now.getTime(), day: dayKey(now), cost: SHOP[item].cost, synced: false };
   return id;
 }
 
@@ -115,47 +141,89 @@ export function derive(data, pid, now = new Date()) {
   const wk = weekKey(now);
   let xp = 0;
   let weekXp = 0;
-  let todayXp = 0;
+  const dayXp = {};
   const prog = {};
-  const days = new Set();
+  const active = new Set();
   const points = {};
   const perDay = {};
+  let passedCount = 0;
+  let perfect = 0;
+  let extras = 0;
+  let spent = 0;
+  const boosts = {};
+  const freezeBuys = [];
   const evs = Object.values(data.events).filter((ev) => ev.pid === pid)
     .sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+
+  // Käufe zuerst, damit Tages-Boosts für alle Lektionen des Tages gelten.
+  for (const ev of evs) {
+    if (ev.kind !== 'purchase') continue;
+    spent += ev.cost || 0;
+    if (ev.item === 'freeze') freezeBuys.push(ev.day);
+    else (boosts[ev.day] = boosts[ev.day] || {})[ev.item] = true;
+  }
+
   for (const ev of evs) {
     if (ev.kind === 'baseline') {
       xp += ev.xp || 0;
       for (const [k, v] of Object.entries(ev.prog || {})) prog[k] = Math.max(prog[k] || 0, v);
-      (ev.days || []).forEach((d) => days.add(d));
+      (ev.days || []).forEach((d) => active.add(d));
       if (ev.week && ev.week.key === wk) weekXp += ev.week.xp || 0;
-      if (ev.today && ev.today.key === today) todayXp += ev.today.xp || 0;
+      if (ev.today && ev.today.key) dayXp[ev.today.key] = (dayXp[ev.today.key] || 0) + (ev.today.xp || 0);
     } else if (ev.kind === 'lesson') {
+      const key = `${ev.course}/${ev.topic}`;
       let pts;
-      if (ev.passed) perDay[ev.day] = (perDay[ev.day] || 0) + 1;
+      if (ev.passed) { perDay[ev.day] = (perDay[ev.day] || 0) + 1; passedCount++; }
       if (ev.v === 2) {
-        const repeat = ev.passed && (prog[`${ev.course}/${ev.topic}`] || 0) > ev.level;
-        const base = !ev.passed ? POINTS.notPassed : repeat ? POINTS.repeat : POINTS.level[ev.level];
+        const repeat = ev.passed && (prog[key] || 0) > ev.level;
+        const b = boosts[ev.day] || {};
+        let base = !ev.passed ? POINTS.notPassed : repeat ? POINTS.repeat : POINTS.level[ev.level];
+        const boost = ev.passed ? (b.double ? base : 0) + (b.plus5 ? 5 : 0) : 0;
         const bonus = ev.passed ? POINTS.dayBonus[perDay[ev.day]] || 0 : 0;
-        pts = base + bonus;
-        points[ev.id] = { base, bonus, repeat, nth: ev.passed ? perDay[ev.day] : 0 };
+        pts = base + boost + bonus;
+        points[ev.id] = { base, boost, bonus, repeat, nth: ev.passed ? perDay[ev.day] : 0 };
+        if (ev.passed && ev.ok === ev.total && ev.total) perfect++;
+        if (ev.passed && ev.level === 2 && !repeat) extras++;
       } else {
         pts = ev.earned || 0;
-        points[ev.id] = { base: pts, bonus: 0, nth: 0 };
+        points[ev.id] = { base: pts, boost: 0, bonus: 0, repeat: false, nth: 0 };
       }
       xp += pts;
-      days.add(ev.day);
+      active.add(ev.day);
       if (ev.week === wk) weekXp += pts;
-      if (ev.day === today) todayXp += pts;
-      if (ev.passed) {
-        const k = `${ev.course}/${ev.topic}`;
-        prog[k] = Math.max(prog[k] || 0, ev.level + 1);
-      }
+      dayXp[ev.day] = (dayXp[ev.day] || 0) + pts;
+      if (ev.passed) prog[key] = Math.max(prog[key] || 0, ev.level + 1);
     }
   }
+
+  // Tagesserie Tag für Tag nachrechnen; ein fehlender Tag verbraucht einen Serienschutz.
   let streak = 0;
-  let d = days.has(today) ? today : days.has(shiftDay(today, -1)) ? shiftDay(today, -1) : null;
-  while (d && days.has(d)) { streak++; d = shiftDay(d, -1); }
-  return { id: p.id, name: p.name, grade: p.grade, color: p.color, createdAt: p.createdAt, xp, weekXp, todayXp, streak, prog, points };
+  let maxStreak = 0;
+  let freezesUsed = 0;
+  const frozen = [];
+  const sortedDays = [...active].sort();
+  const start = [sortedDays[0], p.createdAt ? dayKey(new Date(p.createdAt)) : null].filter(Boolean).sort()[0];
+  if (start) {
+    for (let d = start, guard = 0; d <= today && guard < 4000; d = shiftDay(d, 1), guard++) {
+      if (active.has(d)) { streak++; maxStreak = Math.max(maxStreak, streak); continue; }
+      if (d === today) break;
+      const owned = 1 + freezeBuys.filter((x) => x <= d).length;
+      if (streak > 0 && owned - freezesUsed > 0) { freezesUsed++; frozen.push(d); } else streak = 0;
+    }
+  }
+  const freezes = Math.max(0, 1 + freezeBuys.length - freezesUsed);
+
+  const goalDays = Object.values(dayXp).filter((x) => x >= POINTS.dailyGoal).length;
+  const mastered = Object.values(prog).filter((v) => v >= 3).length;
+  const metrics = { maxStreak, goalDays, passed: passedCount, mastered, perfect, extras };
+  const badges = BADGES.map((b) => ({ ...b, value: Math.min(metrics[b.metric], b.need), reached: metrics[b.metric] >= b.need }));
+  const diamonds = goalDays * DIAMONDS.perGoal + badges.filter((b) => b.reached).length * DIAMONDS.perBadge - spent;
+
+  return {
+    id: p.id, name: p.name, grade: p.grade, color: p.color, createdAt: p.createdAt,
+    xp, weekXp, todayXp: dayXp[today] || 0, streak, prog, points,
+    diamonds, freezes, frozen, boostsToday: boosts[today] || {}, badges, metrics,
+  };
 }
 
 export function listProfiles(data) {

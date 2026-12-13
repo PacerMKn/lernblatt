@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/generators.test.js && node tests/sync.test.js"
+    "test": "node tests/generators.test.js && node tests/sync.test.js && node tests/rewards.test.js"
   }
 }

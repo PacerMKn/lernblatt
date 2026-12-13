@@ -6,7 +6,7 @@ import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const COLORS = ['#4F5BD5', '#D9572B', '#1A7F54', '#7A5BA8', '#C93A42', '#0E7490'];
 const LESSON_SIZE = 6;
-const DAILY_GOAL = 60;
+const DAILY_GOAL = store.POINTS.dailyGoal;
 
 const I = {
   flame: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z" fill="#F28C18"/></svg>',
@@ -19,6 +19,9 @@ const I = {
   x: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   chevron: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   book: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  diamond: (s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11l4 5.5L12 21 2.5 9z" fill="#2BA7D8"/><path d="M2.5 9h19M9 3.5 7.5 9 12 21l4.5-12L15 3.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+  medal: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 9 6 3h4l2 4 2-4h4l-2.5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+  shield: '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z" fill="#2BA7D8"/><path d="m9 12 2 2 4-4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   cloud: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>',
   logo: '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l4 4v16H6z" fill="#4F5BD5"/><path d="M12 9.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" fill="#fff"/></svg>',
 };
@@ -167,7 +170,7 @@ function vEdit() {
 
 function nav(active) {
   const b = (act, label, icon) => `<button class="${active === act ? 'on' : ''}" data-act="go" data-arg="${act}">${icon}${label}</button>`;
-  return `<div class="nav">${b('home', 'Lernen', I.home)}${b('league', 'Liga', I.trophy())}${b('profiles', 'Profile', I.user)}</div>`;
+  return `<div class="nav">${b('home', 'Lernen', I.home)}${b('league', 'Liga', I.trophy())}${b('badges', 'Erfolge', I.medal)}${b('profiles', 'Profile', I.user)}</div>`;
 }
 
 function vHome() {
@@ -175,9 +178,10 @@ function vHome() {
   const course = courseFor(p.grade);
   const top = `<div class="topbar">
     <button class="avatar" style="width: 44px; height: 44px; border: 0; font-size: 19px; background: ${p.color}" data-act="go" data-arg="profiles" aria-label="Profil wechseln">${esc(p.name.charAt(0).toUpperCase())}</button>
-    <button class="chip" data-act="edit-profile" data-arg="${p.id}">Mathe · Kl. ${p.grade}${I.chevron}</button>
+    <button class="chip" data-act="edit-profile" data-arg="${p.id}">Kl. ${p.grade}${I.chevron}</button>
     <span class="stat" style="margin-left: auto; color: var(--orange-ink)">${I.flame}${p.streak}</span>
     <span class="stat" style="color: var(--primary-dark)">${I.star()}${fmt(p.xp)}</span>
+    <button class="stat" style="border: 0; background: none; padding: 0; color: #1C7FA6; min-height: 44px" data-act="go" data-arg="badges" aria-label="Diamanten und Erfolge">${I.diamond()}${p.diamonds}</button>
   </div>`;
   if (!course) {
     return `<div class="screen">${top}
@@ -317,7 +321,54 @@ function pointsLine(R) {
   const next = { 1: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[2]} Bonus.`, 2: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[3]} Bonus.` }[R.pts.nth] || '';
   const bonus = R.pts.bonus ? ` + ${R.pts.bonus} Tagesbonus (${R.pts.nth}. Lektion heute)` : '';
   const what = R.pts.repeat ? `die Wiederholung von ${lv}` : lv;
-  return `${R.pts.base} XP für ${what}${bonus}. ${next}`.trim();
+  const boost = R.pts.boost ? ` + ${R.pts.boost} Extra-Punkte aus dem Shop` : '';
+  return `${R.pts.base} XP für ${what}${boost}${bonus}. ${next}`.trim();
+}
+
+function celebrateHtml(c) {
+  if (!c || (!c.goal && !c.badges.length)) return '';
+  const row = (text, n) => `<div><span>${text}</span><b>+${n}${I.diamond(16)}</b></div>`;
+  const rows = [];
+  if (c.goal) rows.push(row('Tagesziel geschafft!', store.DIAMONDS.perGoal));
+  c.badges.forEach((b) => rows.push(row(`Abzeichen: ${esc(b.title)}`, store.DIAMONDS.perBadge)));
+  return `<div class="celebrate">${rows.join('')}</div>`;
+}
+
+function vBadges() {
+  const p = me();
+  const shop = Object.entries(store.SHOP).map(([id, it]) => {
+    let state = '';
+    if (id === 'freeze' && p.freezes >= it.max) state = `Du hast schon ${it.max}`;
+    else if (id !== 'freeze' && p.boostsToday[id]) state = 'Heute aktiv';
+    const can = !state && p.diamonds >= it.cost;
+    return `<div class="shop-row">
+      <div style="flex: 1"><div style="font-size: 17px; font-weight: 900">${it.title}</div><div class="muted" style="font-size: 14px; line-height: 1.3">${it.desc}</div></div>
+      ${state ? `<span class="pill" style="background: var(--green-soft); color: var(--green-ink)">${state}</span>`
+        : `<button class="buy ${can ? '' : 'off'}" data-act="buy" data-arg="${id}" aria-label="${it.title} für ${it.cost} Diamanten kaufen">${I.diamond(18)}${it.cost}</button>`}
+    </div>`;
+  }).join('');
+  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Fehlerfrei: '#7A5BA8', Extra: '#3E8424' };
+  const groups = [...new Set(store.BADGES.map((b) => b.group))].map((g) => {
+    const tiles = p.badges.filter((b) => b.group === g).map((b) => `<div class="badge ${b.reached ? 'on' : ''}">
+        <span class="disc" style="background: ${b.reached ? COLORS_G[g] : '#E6E8F2'}; color: ${b.reached ? '#fff' : '#8A90A8'}">${b.need}</span>
+        <span class="btitle">${esc(b.title)}</span>
+        <span class="muted" style="font-size: 12px">${b.reached ? 'geschafft' : `${b.value} / ${b.need}`}</span>
+      </div>`).join('');
+    return `<div class="label" style="margin: 22px 0 10px">${g}</div><div class="badges">${tiles}</div>`;
+  }).join('');
+  return `<div class="screen">
+    <div style="background: #1C7FA6; color: #fff; padding: calc(var(--top) + 20px) 20px 18px; display: flex; align-items: center; gap: 14px">
+      ${I.diamond(44)}
+      <div><div style="font-size: 26px; font-weight: 900">${p.diamonds} Diamanten</div><div style="font-size: 14px; font-weight: 700">+${store.DIAMONDS.perGoal} pro Tagesziel · +${store.DIAMONDS.perBadge} pro Abzeichen</div></div>
+    </div>
+    <div class="scroll" style="padding: 16px 20px 24px">
+      <div class="note" style="display: flex; align-items: center; gap: 12px"><span style="flex-shrink: 0">${I.shield}</span><span><b style="color: var(--ink)">Serienschutz: ${p.freezes} bereit.</b> Übst du einen Tag nicht, rettet er automatisch deine Serie.</span></div>
+      <div class="label" style="margin: 22px 0 10px">Shop</div>
+      <div style="display: flex; flex-direction: column; gap: 10px">${shop}</div>
+      ${groups}
+    </div>
+    ${nav('badges')}
+  </div>`;
 }
 
 function vResult() {
@@ -327,7 +378,8 @@ function vResult() {
   const msg = R.passed
     ? (R.firstOk === R.total ? 'Alles beim ersten Versuch richtig – stark!' : `${R.firstOk} von ${R.total} beim ersten Versuch richtig. Den Rest hast du beim zweiten Mal geschafft.`)
     : `Für den Stern brauchst du ${R.total - 2} von ${R.total} beim ersten Versuch. Diesmal waren es ${R.firstOk} – probier's gleich noch einmal!`;
-  return `<div class="screen pad" style="align-items: center; text-align: center; padding-top: calc(var(--top) + 70px)">
+  return `<div class="screen pad" style="text-align: center; padding-top: calc(var(--top) + 24px)">
+    <div class="scroll" style="display: flex; flex-direction: column; align-items: center; padding: 30px 0 12px">
     <div class="trophy">${I.trophy(74, 'currentColor', 2)}</div>
     <h2 style="font-size: 30px; margin: 22px 0 4px">${R.passed ? `${lv.name} geschafft!` : 'Fast geschafft!'}</h2>
     <p class="muted" style="margin: 0; font-size: 16px">${esc(R.title)}</p>
@@ -337,9 +389,11 @@ function vResult() {
       <div class="tile"><span class="muted" style="font-size: 13px">Richtig</span><b style="color: var(--green)">${R.firstOk}/${R.total}</b></div>
       <div class="tile"><span class="muted" style="font-size: 13px">Serie</span><b style="color: var(--primary-dark)">${R.streak} ${R.streak === 1 ? 'Tag' : 'Tage'}</b></div>
     </div>
-    <div class="note" style="margin-top: 20px; width: 100%">${esc(msg)}</div>
+    ${celebrateHtml(R.celebrate)}
+    <div class="note" style="margin-top: 14px; width: 100%">${esc(msg)}</div>
     <div class="muted" style="margin-top: 12px; font-size: 14px">${esc(pointsLine(R))}</div>
-    <div style="margin-top: auto; width: 100%; display: flex; flex-direction: column; gap: 12px">
+    </div>
+    <div style="width: 100%; display: flex; flex-direction: column; gap: 12px; padding-top: 12px">
       ${R.passed ? '' : `<button class="b3d green" data-act="start" data-arg="${R.topicIdx}:${R.level}">NOCH EINMAL</button>`}
       <button class="b3d primary" data-act="go" data-arg="home">WEITER</button>
     </div>
@@ -376,6 +430,7 @@ function view() {
     case 'lesson': return vLesson();
     case 'result': return vResult();
     case 'league': return vLeague();
+    case 'badges': return vBadges();
     case 'family': return vFamily();
     default: return vProfiles();
   }
@@ -441,11 +496,17 @@ function next() {
   const course = courseFor(p.grade);
   const t = course.topics[L.topicIdx];
   const passed = L.firstOk >= L.total - 2;
-  const evId = store.addLesson(S.data, p.id, courseKey(p), t.id, L.level, passed);
+  const before = p;
+  const evId = store.addLesson(S.data, p.id, courseKey(p), t.id, L.level, passed, L.firstOk, L.total);
   const after = me();
   const pts = after.points[evId];
-  const earned = pts.base + pts.bonus;
-  S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, pts, firstOk: L.firstOk, total: L.total,
+  const earned = pts.base + pts.boost + pts.bonus;
+  const had = new Set(before.badges.filter((b) => b.reached).map((b) => b.id));
+  const celebrate = {
+    goal: before.todayXp < DAILY_GOAL && after.todayXp >= DAILY_GOAL,
+    badges: after.badges.filter((b) => b.reached && !had.has(b.id)),
+  };
+  S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, pts, celebrate, firstOk: L.firstOk, total: L.total,
     stars: store.stars(after, courseKey(after), t.id), streak: after.streak };
   S.lesson = null;
   S.screen = 'result';
@@ -483,7 +544,7 @@ const actions = {
     S.screen = profiles().length ? 'profiles' : 'welcome';
   },
   'pick-profile': (id) => { S.data.activeId = id; persist(); S.screen = 'home'; S.sheet = null; },
-  go: (screen) => { if ((screen === 'home' || screen === 'league') && !me()) screen = 'profiles'; S.screen = screen; S.sheet = null; },
+  go: (screen) => { if (['home', 'league', 'badges'].includes(screen) && !me()) screen = 'profiles'; S.screen = screen; S.sheet = null; },
   'open-topic': (i) => { S.sheet = Number(i); S.keepScroll = true; },
   'close-sheet': () => { S.sheet = null; S.keepScroll = true; },
   start: (arg) => { const [t, l] = arg.split(':').map(Number); startLesson(t, l); },
@@ -512,6 +573,15 @@ const actions = {
     const err = await sync.reset(S.login.email);
     S.login.msg = err || 'Wir haben dir eine E-Mail zum Zurücksetzen des Passworts geschickt.';
     render();
+  },
+  buy: (id) => {
+    const p = me();
+    const it = store.SHOP[id];
+    if (p.diamonds < it.cost) { S.keepScroll = true; toast(`Dafür brauchst du ${it.cost} Diamanten. Du hast ${p.diamonds}.`); return; }
+    if (!window.confirm(`${it.title} für ${it.cost} Diamanten kaufen?`)) return;
+    store.addPurchase(S.data, p.id, id);
+    persist();
+    S.keepScroll = true;
   },
   'quit-lesson': () => { S.lesson = null; S.screen = 'home'; },
   scan: () => { S.keepScroll = true; toast('Arbeitsblatt scannen kommt in einer der nächsten Versionen.'); },

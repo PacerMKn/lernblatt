@@ -14,6 +14,13 @@ Die App startet dann vom Home-Bildschirm im Vollbild und funktioniert auch offli
 
 **Wichtig:** Profile und Lernstand werden auf dem jeweiligen Gerät gespeichert. Wird das App-Symbol vom Home-Bildschirm gelöscht, ist auch der Lernstand auf diesem Gerät weg.
 
+## Punkte und Belohnungen
+
+- Bestandene Lektion: Basis 20, Training 22, Extra 24 XP, Wiederholung 15 XP. Nicht bestanden: 5 XP.
+- Tagesbonus: 2. Lektion am Tag +5, 3. Lektion +10.
+- Tagesziel: 60 XP. Jedes erreichte Tagesziel gibt 1 Diamant, jedes Abzeichen 3 Diamanten.
+- Shop: Serienschutz (5, einer gratis, max. 2), +5 XP für alle Lektionen heute (3), doppelte XP heute (10).
+
 ## Aufbau
 
 | Datei | Inhalt |
