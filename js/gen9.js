@@ -363,3 +363,6 @@ export const PATTERNS9 = {
   m9_pythagoras: pythagoras, m9_pythfig: pythFiguren, m9_pyramide: pyramiden, m9_kegel: kegel, m9_kugel: kugeln,
   m9_statistik: statistik, m9_vierfeld: vierfelder, m9_bedingt: bedingt, m9_unabh: unabh,
 };
+
+// Hilfsfunktionen auch für andere Klassen
+export const util = { r, pick, shuffle, L, round, de, num, mc, sup, nz, sgnNum, coef, linear, P, r1 };

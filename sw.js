@@ -1,10 +1,10 @@
 // Service Worker: lädt immer zuerst die neueste Version aus dem Netz,
 // ohne Netz kommt die zuletzt gespeicherte Version. So läuft die App auch offline.
-const CACHE = 'lernblatt-v11';
+const CACHE = 'lernblatt-v12';
 const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/curriculum.js', './js/generators.js', './js/store.js', './js/sync.js', './js/firebase-config.js', './js/gen9.js',
+  './js/app.js', './js/curriculum.js', './js/generators.js', './js/store.js', './js/sync.js', './js/firebase-config.js', './js/gen9.js', './js/gen7.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

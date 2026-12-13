@@ -68,6 +68,48 @@ COURSES['mathe-9'] = {
   ],
 };
 
+COURSES['mathe-7'] = {
+  subject: 'Mathe',
+  grade: 7,
+  book: 'Lambacher Schweizer 7',
+  chapters: ['I Rechnen mit rationalen Zahlen', 'II Zuordnungen', 'III Prozentrechnung – Zinsrechnung', 'IV Terme und Gleichungen', 'V Konstruieren und Argumentieren', 'VI Wahrscheinlichkeiten'],
+  topics: [
+    { id: 'ganze', title: 'Ganze Zahlen', pages: '8–11', ch: 0, gen: 'm7_ganze' },
+    { id: 'rationale', title: 'Rationale Zahlen und ihre Anordnung', pages: '12–15', ch: 0, gen: 'm7_rationale' },
+    { id: 'posadd', title: 'Positive Zahlen addieren und subtrahieren', pages: '16–20', ch: 0, gen: 'm7_posadd' },
+    { id: 'negadd', title: 'Negative Zahlen addieren und subtrahieren', pages: '21–25', ch: 0, gen: 'm7_negadd' },
+    { id: 'multdiv', title: 'Multiplizieren und Dividieren rationaler Zahlen', pages: '26–30', ch: 0, gen: 'm7_multdiv' },
+    { id: 'vorteile', title: 'Rechenvorteile nutzen', pages: '31–35', ch: 0, gen: 'm7_vorteile' },
+    { id: 'darstellen', title: 'Zuordnungen darstellen', pages: '48–53', ch: 1, gen: 'm7_darstellen' },
+    { id: 'formeln', title: 'Zuordnungen mit Formeln beschreiben', pages: '54–57', ch: 1, gen: 'm7_formeln' },
+    { id: 'prop', title: 'Proportionale Zuordnungen', pages: '58–62', ch: 1, gen: 'm7_prop' },
+    { id: 'antiprop', title: 'Antiproportionale Zuordnungen', pages: '63–67', ch: 1, gen: 'm7_antiprop' },
+    { id: 'typen', title: 'Zuordnungstypen erkennen und nutzen', pages: '68–71', ch: 1, gen: 'm7_typen' },
+    { id: 'satz', title: 'Prozentsätze berechnen', pages: '84–88', ch: 2, gen: 'm7_satz' },
+    { id: 'wert', title: 'Prozentwerte berechnen', pages: '89–93', ch: 2, gen: 'm7_wert' },
+    { id: 'grund', title: 'Grundwerte berechnen', pages: '94–98', ch: 2, gen: 'm7_grund' },
+    { id: 'ueberall', title: 'Überall Prozente', pages: '99–103', ch: 2, gen: 'm7_ueberall' },
+    { id: 'zinsen', title: 'Zinsen', pages: '104–107', ch: 2, gen: 'm7_zinsen' },
+    { id: 'zinseszins', title: 'Zinseszinsen', pages: '108–111', ch: 2, gen: 'm7_zinseszins' },
+    { id: 'terme', title: 'Terme mit einer Variablen', pages: '124–128', ch: 3, gen: 'm7_terme' },
+    { id: 'umformen', title: 'Terme mit einer Variablen umformen', pages: '129–132', ch: 3, gen: 'm7_umformen' },
+    { id: 'ausmult', title: 'Ausmultiplizieren und Ausklammern', pages: '133–136', ch: 3, gen: 'm7_ausmult' },
+    { id: 'gleich', title: 'Gleichungen aufstellen und lösen', pages: '137–139', ch: 3, gen: 'm7_gleich' },
+    { id: 'aequiv', title: 'Gleichungen mit Äquivalenzumformungen lösen', pages: '140–143', ch: 3, gen: 'm7_aequiv' },
+    { id: 'bruch', title: 'Bruchterme und Bruchgleichungen', pages: '144–147', ch: 3, gen: 'm7_bruch' },
+    { id: 'problem', title: 'Problemlösen mit Gleichungen', pages: '148–153', ch: 3, gen: 'm7_problem' },
+    { id: 'winkel', title: 'Winkel an sich schneidenden Geraden', pages: '166–170', ch: 4, gen: 'm7_winkel' },
+    { id: 'summe', title: 'Winkelsummen', pages: '171–174', ch: 4, gen: 'm7_summe' },
+    { id: 'konstr', title: 'Dreiecke konstruieren', pages: '175–179', ch: 4, gen: 'm7_konstr' },
+    { id: 'kongruenz', title: 'Kongruenz', pages: '180–183', ch: 4, gen: 'm7_kongruenz' },
+    { id: 'argument', title: 'Mit Kongruenzsätzen argumentieren', pages: '184–187', ch: 4, gen: 'm7_argument' },
+    { id: 'wkeit', title: 'Wahrscheinlichkeit', pages: '200–203', ch: 5, gen: 'm7_wkeit' },
+    { id: 'laplace', title: 'Laplace-Wahrscheinlichkeit – Summenregel', pages: '204–208', ch: 5, gen: 'm7_laplace' },
+    { id: 'baum', title: 'Baumdiagramm und Pfadregel', pages: '209–213', ch: 5, gen: 'm7_baum' },
+    { id: 'blick', title: 'Der richtige Blick auf das Baumdiagramm', pages: '214–217', ch: 5, gen: 'm7_blick' },
+  ],
+};
+
 // Fächer je Klasse (jedes Profil hat genau eine Klasse, darin später mehrere Fächer).
 export const SUBJECTS = { mathe: 'Mathe' };
 export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];

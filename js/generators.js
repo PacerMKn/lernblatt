@@ -6,6 +6,7 @@
 // Eine Lektion mischt die Muster eines Themas und wählt daraus, ohne doppelte Aufgaben.
 
 import { PATTERNS9 } from './gen9.js';
+import { PATTERNS7 } from './gen7.js';
 
 /* ---------------- Hilfsfunktionen ---------------- */
 
@@ -388,6 +389,7 @@ export const PATTERNS = {
   multDiv,
   rechenregeln: regeln,
   ...PATTERNS9,
+  ...PATTERNS7,
 };
 
 let nextId = 1;

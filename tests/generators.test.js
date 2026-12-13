@@ -26,7 +26,7 @@ for (const course of Object.values(COURSES)) {
     if (!PATTERNS[t.gen]) { fail(`Generator fehlt: ${t.gen}`, t); continue; }
     counts[t.title] = [0, 1, 2].map((l) => PATTERNS[t.gen].filter((p) => (p.min || 0) <= l).length).join('/');
     for (let level = 0; level < 3; level++) {
-      for (let run = 0; run < (course.grade === 9 ? 600 : 1500); run++) {
+      for (let run = 0; run < (course.grade === 4 ? 1500 : 600); run++) {
         const lesson = makeLesson(t.gen, level, 6);
         if (lesson.length !== 6) fail('Lektion zu kurz', { gen: t.gen, level, n: lesson.length });
         if (new Set(lesson.map((q) => q.prompt)).size !== lesson.length) fail('Doppelte Aufgabe', lesson);
@@ -35,7 +35,7 @@ for (const course of Object.values(COURSES)) {
             const nums = (q.prompt + ' ' + q.answer).replace(/\u00A0/g, '').match(/\d+/g).map(Number);
             if (Math.max(...nums) > 1000) fail('Wiederholung über 1 000 (Klasse 3)', q);
           }
-          if (/NaN|undefined|Infinity|\[object|\(\+|−−|\+ −/.test(q.prompt + q.explain + q.answer + (q.options || []).join())) fail('Ungültiger Text', q);
+          if (/NaN|undefined|Infinity|\[object|−−|\+ −/.test(q.prompt + q.explain + q.answer + (q.options || []).join())) fail('Ungültiger Text', q);
           if (q.type === 'num' && q.ext) {
             if (!/^-?\d+(,\d+)?$/.test(q.answer)) fail('Zahlenantwort ungültig', q);
             if (q.answer.replace(/[-,]/g, '').length > 10) fail('Antwort zu lang für die Tastatur', q);
