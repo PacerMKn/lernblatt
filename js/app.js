@@ -1,4 +1,4 @@
-import { LEVELS, courseFor } from './curriculum.js';
+import { LEVELS, courseFor, GRADES, SUBJECTS, subjectsForGrade, gradesWithContent } from './curriculum.js';
 import { makeLesson, fmt } from './generators.js';
 import * as store from './store.js';
 import { createSync, loadFirebase } from './sync.js';
@@ -46,7 +46,8 @@ const me = () => {
   const raw = S.data.profiles[S.data.activeId];
   return raw && !raw.deleted ? store.derive(S.data, raw.id) : null;
 };
-const courseKey = (p) => `mathe-${p.grade}`;
+const courseKey = (p) => `${p.subject || 'mathe'}-${p.grade}`;
+const courseOf = (p) => courseFor(p.grade, p.subject || 'mathe');
 const sync = createSync(S.data, {
   save: () => store.save(S.data),
   onChange: () => {
@@ -149,7 +150,10 @@ function vFamily() {
 
 function vEdit() {
   const f = S.form;
-  const grades = [1, 2, 3, 4].map((n) => `<button class="choice ${f.grade === n ? 'on' : ''}" data-act="form-grade" data-arg="${n}">${n}.</button>`).join('');
+  const withContent = gradesWithContent();
+  const grades = GRADES.map((n) => `<button class="choice ${f.grade === n ? 'on' : ''}" data-act="form-grade" data-arg="${n}">${n}.${withContent.includes(n) ? '<span class="dot"></span>' : ''}</button>`).join('');
+  const subs = subjectsForGrade(f.grade);
+  const subjectsHtml = subs.length > 1 ? `<div class="label" style="margin: 22px 0 10px">Fach</div><div class="grid4">${subs.map((x) => `<button class="choice ${f.subject === x ? 'on' : ''}" style="font-size: 15px" data-act="form-subject" data-arg="${x}">${SUBJECTS[x]}</button>`).join('')}</div>` : '';
   const swatches = COLORS.map((c) => `<button class="swatch ${f.color === c ? 'on' : ''}" style="background: ${c}" data-act="form-color" data-arg="${c}" aria-label="Farbe ${c}"></button>`).join('');
   return `<div class="screen pad">
     <button class="iconbtn" data-act="cancel-edit" aria-label="Zurück">${I.x}</button>
@@ -158,8 +162,9 @@ function vEdit() {
       <label class="label" for="name">Name</label>
       <input id="name" class="field" style="margin: 10px 0 22px" maxlength="20" autocomplete="off" placeholder="z. B. Mia" value="${esc(f.name)}" data-input="name">
       <div class="label" style="margin-bottom: 10px">Klasse</div>
-      <div class="grid4">${grades}</div>
-      ${f.grade !== 4 ? '<p class="muted" style="font-size: 14px; margin: 10px 0 0">Bisher gibt es Aufgaben für Mathe Klasse 4. Weitere Klassen folgen.</p>' : ''}
+      <div class="grid5">${grades}</div>
+      <p class="muted" style="font-size: 14px; margin: 10px 0 0">${subs.length ? `Für Klasse ${f.grade} gibt es: ${subs.map((x) => SUBJECTS[x]).join(', ')}.` : `Für Klasse ${f.grade} gibt es noch keine Aufgaben.`} Klassen mit Punkt haben schon Aufgaben.</p>
+      ${subjectsHtml}
       <div class="label" style="margin: 22px 0 10px">Farbe</div>
       <div style="display: flex; gap: 12px; flex-wrap: wrap">${swatches}</div>
       ${f.id ? '<button class="b3d ghost" style="margin-top: 32px; color: var(--red)" data-act="delete-profile">PROFIL LÖSCHEN</button>' : ''}
@@ -175,7 +180,7 @@ function nav(active) {
 
 function vHome() {
   const p = me();
-  const course = courseFor(p.grade);
+  const course = courseOf(p);
   const top = `<div class="topbar">
     <button class="avatar" style="width: 44px; height: 44px; border: 0; font-size: 19px; background: ${p.color}" data-act="go" data-arg="profiles" aria-label="Profil wechseln">${esc(p.name.charAt(0).toUpperCase())}</button>
     <button class="chip" data-act="edit-profile" data-arg="${p.id}">Kl. ${p.grade}${I.chevron}</button>
@@ -187,7 +192,7 @@ function vHome() {
     return `<div class="screen">${top}
       <div class="scroll pad" style="padding-top: 40px; text-align: center">
         <h2 style="font-size: 24px">Klasse ${p.grade} kommt bald</h2>
-        <p class="muted" style="font-size: 16px; line-height: 1.4">Bisher gibt es Aufgaben für Mathe Klasse 4. Du kannst die Klasse im Profil ändern.</p>
+        <p class="muted" style="font-size: 16px; line-height: 1.4">Bisher gibt es Aufgaben für Mathe in Klasse ${gradesWithContent().join(' und ')}. Du kannst die Klasse im Profil ändern.</p>
         <button class="b3d primary" style="margin-top: 16px" data-act="edit-profile" data-arg="${p.id}">PROFIL BEARBEITEN</button>
       </div>${nav('home')}</div>`;
   }
@@ -267,7 +272,7 @@ function vSheet(p, course) {
 function vLesson() {
   const L = S.lesson;
   const p = me();
-  const course = courseFor(p.grade);
+  const course = courseOf(p);
   const t = course.topics[L.topicIdx];
   const lv = LEVELS[L.level];
   const q = L.queue[L.pos];
@@ -284,12 +289,12 @@ function vLesson() {
       return `<button class="opt ${cls}" data-act="pick" data-arg="${k}">${esc(o)}</button>`;
     }).join('')}</div>`;
   } else {
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del'];
-    body = `<div class="display" style="color: ${L.input ? 'var(--ink)' : '#B4B9CC'}">${L.input ? fmt(L.input) : '?'}</div>
-      <div class="keys" style="${L.checked ? 'display: none' : ''}">${keys.map((k) => `<button class="key" data-act="key" data-arg="${k}" aria-label="${k === 'del' ? 'Löschen' : k === 'C' ? 'Alles löschen' : k}">${k === 'del' ? '←' : k}</button>`).join('')}</div>`;
+    const keys = q.ext ? ['1', '2', '3', 'del', '4', '5', '6', 'C', '7', '8', '9', '-', '0', ','] : ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del'];
+    body = `<div class="display" style="color: ${L.input ? 'var(--ink)' : '#B4B9CC'}">${L.input ? showNum(L.input) : '?'}</div>
+      <div class="keys ${q.ext ? 'ext' : ''}" style="${L.checked ? 'display: none' : ''}">${keys.map((k) => `<button class="key ${q.ext && k === '0' ? 'wide' : ''}" data-act="key" data-arg="${k}" aria-label="${{ del: 'Löschen', C: 'Alles löschen', '-': 'Minus', ',': 'Komma' }[k] || k}">${{ del: '←', '-': '−' }[k] || k}</button>`).join('')}</div>`;
   }
   const canCheck = q.type === 'num' ? L.input !== '' : L.sel !== null;
-  const shown = q.type === 'num' ? fmt(q.answer) : q.answer;
+  const shown = q.type === 'num' ? showNum(q.answer) : q.answer;
   const bottom = L.checked
     ? `<div class="feedback ${L.ok ? 'ok' : 'no'}">
         <div style="font-size: 21px; font-weight: 900">${L.ok ? (q.retry ? 'Jetzt klappt\'s!' : 'Super gemacht!') : `Richtig wäre: ${esc(shown)}`}</div>
@@ -462,12 +467,20 @@ function render() {
 
 function startLesson(topicIdx, level) {
   const p = me();
-  const t = courseFor(p.grade).topics[topicIdx];
+  const t = courseOf(p).topics[topicIdx];
   const queue = makeLesson(t.gen, level, LESSON_SIZE);
   S.lesson = { topicIdx, level, queue, pos: 0, total: queue.length, solved: 0, firstOk: 0, sel: null, input: '', checked: false, ok: false };
   S.sheet = null;
   S.screen = 'lesson';
 }
+
+// Zahl anzeigen: Tausender gruppieren, echtes Minuszeichen
+function showNum(s) {
+  const neg = s.startsWith('-');
+  const [i, f] = (neg ? s.slice(1) : s).split(',');
+  return `${neg ? '−' : ''}${fmt(i)}${f !== undefined ? `,${f}` : ''}`;
+}
+const toNum = (s) => Number(String(s).replace(',', '.'));
 
 function check() {
   const L = S.lesson;
@@ -475,7 +488,8 @@ function check() {
   const q = L.queue[L.pos];
   const a = q.type === 'num' ? L.input : L.sel !== null ? q.options[L.sel] : '';
   if (a === '') return;
-  L.ok = a === q.answer;
+  if (q.type === 'num' && !/\d/.test(a)) return;
+  L.ok = q.type === 'num' ? Math.abs(toNum(a) - toNum(q.answer)) <= (q.tol || 0) + 1e-9 : a === q.answer;
   L.checked = true;
   if (L.ok) {
     L.solved++;
@@ -493,7 +507,7 @@ function next() {
   L.sel = null; L.input = ''; L.checked = false; L.ok = false;
   if (L.pos < L.queue.length) return;
   const p = me();
-  const course = courseFor(p.grade);
+  const course = courseOf(p);
   const t = course.topics[L.topicIdx];
   const passed = L.firstOk >= L.total - 2;
   const before = p;
@@ -516,22 +530,30 @@ function next() {
 function pressKey(k) {
   const L = S.lesson;
   if (!L || L.checked) return;
+  const s = L.input;
+  const q = L.queue[L.pos];
   if (k === 'C') L.input = '';
-  else if (k === 'del') L.input = L.input.slice(0, -1);
-  else if (L.input.length < 7 && !(L.input === '' && k === '0')) L.input += k;
+  else if (k === 'del') L.input = s.slice(0, -1);
+  else if (k === '-') L.input = s.startsWith('-') ? s.slice(1) : `-${s}`;
+  else if (k === ',') { if (!s.includes(',')) L.input = /\d$/.test(s) ? `${s},` : `${s}0,`; }
+  else if (s.replace(/[-,]/g, '').length >= (q.ext ? 10 : 7)) return;
+  else if (k === '0' && /^-?0$/.test(s)) return;
+  else if (!q.ext && k === '0' && s === '') return;
+  else L.input = /^-?0$/.test(s) ? s.slice(0, -1) + k : s + k;
 }
 
 const actions = {
-  'new-profile': () => { S.form = { id: null, name: '', grade: 4, color: COLORS[profiles().length % COLORS.length] }; S.back = S.screen; S.screen = 'edit'; },
-  'edit-profile': (id) => { const p = S.data.profiles[id]; S.form = { id, name: p.name, grade: p.grade, color: p.color }; S.back = S.screen; S.screen = 'edit'; },
+  'new-profile': () => { S.form = { id: null, name: '', grade: 4, subject: 'mathe', color: COLORS[profiles().length % COLORS.length] }; S.back = S.screen; S.screen = 'edit'; },
+  'edit-profile': (id) => { const p = S.data.profiles[id]; S.form = { id, name: p.name, grade: p.grade, subject: p.subject || 'mathe', color: p.color }; S.back = S.screen; S.screen = 'edit'; },
   'cancel-edit': () => { S.screen = profiles().length ? (S.back === 'home' && me() ? 'home' : 'profiles') : 'welcome'; },
-  'form-grade': (n) => { S.form.grade = Number(n); },
+  'form-grade': (n) => { S.form.grade = Number(n); const subs = subjectsForGrade(S.form.grade); if (subs.length && !subs.includes(S.form.subject)) S.form.subject = subs[0]; },
+  'form-subject': (x) => { S.form.subject = x; },
   'form-color': (c) => { S.form.color = c; },
   'save-profile': () => {
     const name = S.form.name.trim();
     if (!name) { toast('Bitte einen Namen eingeben.'); return; }
-    if (S.form.id) store.updateProfile(S.data, S.form.id, { name, grade: S.form.grade, color: S.form.color });
-    else store.createProfile(S.data, name, S.form.grade, S.form.color);
+    if (S.form.id) store.updateProfile(S.data, S.form.id, { name, grade: S.form.grade, subject: S.form.subject, color: S.form.color });
+    else { const id = store.createProfile(S.data, name, S.form.grade, S.form.color); S.data.profiles[id].subject = S.form.subject; }
     persist();
     S.screen = S.back === 'home' && me() ? 'home' : 'profiles';
   },
@@ -612,6 +634,8 @@ document.addEventListener('keydown', (e) => {
   if (q.type === 'num') {
     if (/^\d$/.test(e.key)) pressKey(e.key);
     else if (e.key === 'Backspace') pressKey('del');
+    else if (q.ext && (e.key === ',' || e.key === '.')) pressKey(',');
+    else if (q.ext && e.key === '-') pressKey('-');
     else return;
   } else if (/^[1-4]$/.test(e.key) && Number(e.key) <= q.options.length && !L.checked) {
     L.sel = Number(e.key) - 1;

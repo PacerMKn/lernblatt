@@ -2,7 +2,12 @@
 
 Lern-App für Kinder im Duolingo-Stil: Themen wie im Schulbuch, drei Stufen pro Thema (Basis, Training, Extra), Sterne, Tagesserie und Familien-Liga.
 
-Aktueller Inhalt: **Mathe Klasse 4**, Themen und Seitenzahlen nach dem Inhaltsverzeichnis von *MiniMax 4* (Klett). Die Aufgaben werden bei jeder Lektion neu erzeugt.
+Aktueller Inhalt:
+
+- **Mathe Klasse 4** nach *MiniMax 4* (Klett), 12 Themen
+- **Mathe Klasse 9** nach *Lambacher Schweizer 9, G9 NRW* (Klett), 29 Themen
+
+Jedes Profil hat eine Klasse; pro Klasse können später mehrere Fächer dazukommen. Die Aufgaben werden bei jeder Lektion neu erzeugt.
 
 ## Auf iPhone oder iPad installieren
 
@@ -26,7 +31,8 @@ Die App startet dann vom Home-Bildschirm im Vollbild und funktioniert auch offli
 | Datei | Inhalt |
 | --- | --- |
 | `js/curriculum.js` | Fächer, Klassen, Themen, Buchseiten |
-| `js/generators.js` | Aufgabengeneratoren je Thema und Stufe |
+| `js/generators.js` | Aufgabengeneratoren Klasse 4 |
+| `js/gen9.js` | Aufgabengeneratoren Klasse 9 (Dezimalzahlen, negative Zahlen, gerundete Ergebnisse) |
 | `js/store.js` | Profile, XP, Tagesserie, Sterne (lokal gespeichert) |
 | `js/app.js` | Bildschirme und Bedienung |
 | `sw.js` | Offline-Fähigkeit |

@@ -5,6 +5,8 @@
 // level: 0 = Basis, 1 = Training, 2 = Extra. Muster mit "min" gibt es erst ab dieser Stufe.
 // Eine Lektion mischt die Muster eines Themas und wählt daraus, ohne doppelte Aufgaben.
 
+import { PATTERNS9 } from './gen9.js';
+
 /* ---------------- Hilfsfunktionen ---------------- */
 
 const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -385,6 +387,7 @@ export const PATTERNS = {
   sachrechnen: sach,
   multDiv,
   rechenregeln: regeln,
+  ...PATTERNS9,
 };
 
 let nextId = 1;

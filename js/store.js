@@ -217,7 +217,7 @@ export function derive(data, pid, now = new Date()) {
   const diamonds = goalDays * DIAMONDS.perGoal + badges.filter((b) => b.reached).length * DIAMONDS.perBadge - spent;
 
   return {
-    id: p.id, name: p.name, grade: p.grade, color: p.color, createdAt: p.createdAt,
+    id: p.id, name: p.name, grade: p.grade, subject: p.subject || 'mathe', color: p.color, createdAt: p.createdAt,
     xp, weekXp, todayXp: dayXp[today] || 0, streak, prog, points,
     diamonds, freezes, frozen, boostsToday: boosts[today] || {}, badges, metrics,
   };
