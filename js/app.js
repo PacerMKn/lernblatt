@@ -1,4 +1,4 @@
-import { LEVELS, courseFor, GRADES, SUBJECTS, subjectsForGrade, gradesWithContent } from './curriculum.js';
+import { LEVELS, courseFor, GRADES, SUBJECTS, SUBJECTS_SHORT, subjectsForGrade, gradesWithContent } from './curriculum.js';
 import { makeLesson, fmt } from './generators.js';
 import * as store from './store.js';
 import { createSync, loadFirebase } from './sync.js';
@@ -183,7 +183,7 @@ function vHome() {
   const course = courseOf(p);
   const top = `<div class="topbar">
     <button class="avatar" style="width: 44px; height: 44px; border: 0; font-size: 19px; background: ${p.color}" data-act="go" data-arg="profiles" aria-label="Profil wechseln">${esc(p.name.charAt(0).toUpperCase())}</button>
-    <button class="chip" data-act="edit-profile" data-arg="${p.id}">Kl. ${p.grade}${I.chevron}</button>
+    <button class="chip" data-act="${subjectsForGrade(p.grade).length > 1 ? 'subject-sheet' : 'edit-profile'}" data-arg="${p.id}">${SUBJECTS_SHORT[p.subject || 'mathe']} ${p.grade}${I.chevron}</button>
     <span class="stat" style="margin-left: auto; color: var(--orange-ink)">${I.flame}${p.streak}</span>
     <span class="stat" style="color: var(--primary-dark)">${I.star()}${fmt(p.xp)}</span>
     <button class="stat" style="border: 0; background: none; padding: 0; color: #1C7FA6; min-height: 44px" data-act="go" data-arg="badges" aria-label="Diamanten und Erfolge">${I.diamond()}${p.diamonds}</button>
@@ -240,6 +240,26 @@ function vHome() {
     </div>
     ${nav('home')}
     ${S.sheet !== null ? vSheet(p, course) : ''}
+    ${S.subjSheet ? vSubjectSheet(p) : ''}
+  </div>`;
+}
+
+function vSubjectSheet(p) {
+  const subs = subjectsForGrade(p.grade);
+  return `<div class="backdrop">
+    <button class="tap" data-act="close-sheet" aria-label="Schließen"></button>
+    <div class="sheet">
+      <div class="grip"></div>
+      <div style="font-size: 23px; font-weight: 900; margin-bottom: 14px">Fach wählen</div>
+      <div style="display: flex; flex-direction: column; gap: 10px">${subs.map((x) => {
+        const c = courseFor(p.grade, x);
+        const on = (p.subject || 'mathe') === x;
+        return `<button class="level ${on ? 'next' : ''}" data-act="set-subject" data-arg="${x}">
+          <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${SUBJECTS[x]}</span><span class="muted" style="font-size: 14px">${esc(c.book)} · ${c.topics.length} Themen</span></span>
+          ${on ? `<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center">${I.check(20)}</span>` : ''}
+        </button>`;
+      }).join('')}</div>
+    </div>
   </div>`;
 }
 
@@ -251,7 +271,7 @@ function vSheet(p, course) {
     const next = k === st;
     return `<button class="level ${next ? 'next' : ''}" data-act="start" data-arg="${S.sheet}:${k}">
       <span style="width: 14px; height: 40px; border-radius: 7px; background: ${lv.color}; flex-shrink: 0"></span>
-      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name} <span style="font-size: 14px; color: var(--orange-ink)">· ${done ? store.POINTS.repeat : store.POINTS.level[k]} XP</span></span><span class="muted" style="font-size: 14px">${lv.desc}</span></span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name} <span style="font-size: 14px; color: var(--orange-ink)">· ${done ? store.POINTS.repeat : store.POINTS.level[k]} XP</span></span><span class="muted" style="font-size: 14px">${(course.levelDesc || [])[k] || lv.desc}</span></span>
       ${done ? `<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center">${I.check(20)}</span>`
         : `<span class="pill" style="background: ${next ? 'var(--green)' : 'var(--tint)'}; color: ${next ? '#fff' : 'var(--primary-dark)'}">START</span>`}
     </button>`;
@@ -262,6 +282,7 @@ function vSheet(p, course) {
       <div class="grip"></div>
       <div class="label" style="font-size: 13px">${esc(course.chapters[t.ch])}</div>
       <div style="font-size: 25px; font-weight: 900; line-height: 1.2; margin: 2px 0 4px">${esc(t.title)}</div>
+      ${t.sub ? `<div style="font-size: 15px; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px">${esc(t.sub)}</div>` : ''}
       <div class="muted" style="display: flex; align-items: center; gap: 6px; font-size: 15px">${I.book}${esc(course.book)} · Seiten ${t.pages}</div>
       <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">${levels}</div>
     </div>
@@ -287,16 +308,22 @@ function vLesson() {
       else if (L.checked && L.sel === k) cls = 'wrong';
       return `<button class="opt ${cls}" data-act="pick" data-arg="${k}">${esc(o)}</button>`;
     }).join('')}</div>`;
+  } else if (q.type === 'text') {
+    const accents = ['é', 'è', 'ê', 'à', 'â', 'ç', 'ù', 'û', 'î', 'ô', 'ë', 'ï', 'œ', '’'];
+    const cls = L.checked ? (L.ok ? 'right' : 'wrong') : '';
+    body = `<input id="answer" class="field text-answer ${cls}" lang="fr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Antwort hier eingeben" value="${esc(L.input)}" data-input="answer" ${L.checked ? 'readonly' : ''}>
+      ${L.checked ? '' : `<div class="accents">${accents.map((c) => `<button class="acc" data-act="accent" data-arg="${c}" aria-label="${c} einfügen">${c}</button>`).join('')}</div>`}`;
   } else {
     const keys = q.ext ? ['1', '2', '3', 'del', '4', '5', '6', 'C', '7', '8', '9', '-', '0', ','] : ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del'];
     body = `<div class="display" style="color: ${L.input ? 'var(--ink)' : '#B4B9CC'}">${L.input ? showNum(L.input) : '?'}</div>
       <div class="keys ${q.ext ? 'ext' : ''}" style="${L.checked ? 'display: none' : ''}">${keys.map((k) => `<button class="key ${q.ext && k === '0' ? 'wide' : ''}" data-act="key" data-arg="${k}" aria-label="${{ del: 'Löschen', C: 'Alles löschen', '-': 'Minus', ',': 'Komma' }[k] || k}">${{ del: '←', '-': '−' }[k] || k}</button>`).join('')}</div>`;
   }
-  const canCheck = q.type === 'num' ? L.input !== '' : L.sel !== null;
+  const canCheck = q.type === 'num' ? L.input !== '' : q.type === 'text' ? L.input.trim() !== '' : L.sel !== null;
   const shown = q.type === 'num' ? showNum(q.answer) : q.answer;
+  const okTitle = L.accent ? `Fast richtig! Achte auf die Akzente: ${esc(q.answer)}` : q.retry ? 'Jetzt klappt\'s!' : 'Super gemacht!';
   const bottom = L.checked
     ? `<div class="feedback ${L.ok ? 'ok' : 'no'}">
-        <div style="font-size: 21px; font-weight: 900">${L.ok ? (q.retry ? 'Jetzt klappt\'s!' : 'Super gemacht!') : `Richtig wäre: ${esc(shown)}`}</div>
+        <div style="font-size: 21px; font-weight: 900">${L.ok ? okTitle : `Richtig wäre: ${esc(shown)}`}</div>
         <div style="font-size: 15px; font-weight: 700; margin: 4px 0 14px; line-height: 1.4">${esc(q.explain)}${!L.ok && !q.retry ? ' Die Aufgabe kommt gleich noch einmal.' : ''}</div>
         <button class="b3d ${L.ok ? 'green' : 'red'}" data-act="next">WEITER</button>
       </div>`
@@ -460,6 +487,13 @@ function render() {
   app.innerHTML = view() + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : '');
   if (S.keepScroll) { const s = app.querySelector('.scroll'); if (s) s.scrollTop = keep; }
   S.keepScroll = false;
+  const ans = document.getElementById('answer');
+  if (ans && !ans.readOnly) {
+    ans.focus({ preventScroll: true });
+    const pos = S.caret ?? ans.value.length;
+    try { ans.setSelectionRange(pos, pos); } catch (e) { /* ältere Browser */ }
+  }
+  S.caret = null;
 }
 
 /* ---------------- Aktionen ---------------- */
@@ -481,14 +515,25 @@ function showNum(s) {
 }
 const toNum = (s) => Number(String(s).replace(',', '.'));
 
+// Texteingaben vergleichen: Groß/klein, Leerzeichen, Apostroph und Satzzeichen am Ende egal
+const normText = (s) => String(s).toLowerCase().replace(/[’`´]/g, "'").replace(/\u00A0/g, ' ').replace(/\s+/g, ' ')
+  .replace(/\s*'\s*/g, "'").replace(/[.!?]+$/, '').trim();
+const noAccents = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe');
+
 function check() {
   const L = S.lesson;
   if (L.checked) return;
   const q = L.queue[L.pos];
-  const a = q.type === 'num' ? L.input : L.sel !== null ? q.options[L.sel] : '';
-  if (a === '') return;
+  const a = q.type === 'num' || q.type === 'text' ? L.input : L.sel !== null ? q.options[L.sel] : '';
+  if (String(a).trim() === '') return;
   if (q.type === 'num' && !/\d/.test(a)) return;
-  L.ok = q.type === 'num' ? Math.abs(toNum(a) - toNum(q.answer)) <= (q.tol || 0) + 1e-9 : a === q.answer;
+  L.accent = false;
+  if (q.type === 'text') {
+    const given = normText(a);
+    const list = (q.answers || [q.answer]).map(normText);
+    L.ok = list.includes(given);
+    if (!L.ok && list.map(noAccents).includes(noAccents(given))) { L.ok = true; L.accent = true; }
+  } else L.ok = q.type === 'num' ? Math.abs(toNum(a) - toNum(q.answer)) <= (q.tol || 0) + 1e-9 : a === q.answer;
   L.checked = true;
   if (L.ok) {
     L.solved++;
@@ -503,7 +548,7 @@ function check() {
 function next() {
   const L = S.lesson;
   L.pos++;
-  L.sel = null; L.input = ''; L.checked = false; L.ok = false;
+  L.sel = null; L.input = ''; L.checked = false; L.ok = false; L.accent = false;
   if (L.pos < L.queue.length) return;
   const p = me();
   const course = courseOf(p);
@@ -567,7 +612,7 @@ const actions = {
   'pick-profile': (id) => { S.data.activeId = id; persist(); S.screen = 'home'; S.sheet = null; },
   go: (screen) => { if (['home', 'league', 'badges'].includes(screen) && !me()) screen = 'profiles'; S.screen = screen; S.sheet = null; },
   'open-topic': (i) => { S.sheet = Number(i); S.keepScroll = true; },
-  'close-sheet': () => { S.sheet = null; S.keepScroll = true; },
+  'close-sheet': () => { S.sheet = null; S.subjSheet = false; S.keepScroll = true; },
   start: (arg) => { const [t, l] = arg.split(':').map(Number); startLesson(t, l); },
   pick: (k) => { if (!S.lesson.checked) S.lesson.sel = Number(k); },
   key: (k) => pressKey(k),
@@ -604,6 +649,17 @@ const actions = {
     persist();
     S.keepScroll = true;
   },
+  accent: (c) => {
+    const L = S.lesson;
+    if (!L || L.checked) return;
+    const el = document.getElementById('answer');
+    const pos = el && el.selectionStart != null ? el.selectionStart : L.input.length;
+    const end = el && el.selectionEnd != null ? el.selectionEnd : pos;
+    L.input = L.input.slice(0, pos) + c + L.input.slice(end);
+    S.caret = pos + c.length;
+  },
+  'subject-sheet': () => { S.subjSheet = true; S.keepScroll = true; },
+  'set-subject': (x) => { const p = me(); if (p && (p.subject || 'mathe') !== x) { store.updateProfile(S.data, p.id, { subject: x }); persist(); } S.subjSheet = false; S.sheet = null; },
   'quit-lesson': () => { S.lesson = null; S.screen = 'home'; },
 };
 
@@ -621,6 +677,12 @@ document.addEventListener('input', (e) => {
   if (k === 'name' && S.form) S.form.name = e.target.value;
   if (k === 'email') S.login.email = e.target.value;
   if (k === 'pw') S.login.pw = e.target.value;
+  if (k === 'answer' && S.lesson && !S.lesson.checked) {
+    const had = S.lesson.input.trim() !== '';
+    S.lesson.input = e.target.value;
+    // Prüfen-Knopf freischalten, ohne das Eingabefeld neu zu zeichnen
+    if (had !== (S.lesson.input.trim() !== '')) { const b = document.querySelector('[data-act=check]'); if (b) b.className = `b3d ${S.lesson.input.trim() ? 'green' : 'off'}`; }
+  }
 });
 
 // Tastatur (z. B. iPad mit Tastatur)
@@ -628,7 +690,8 @@ document.addEventListener('keydown', (e) => {
   if (S.screen !== 'lesson' || !S.lesson) return;
   const L = S.lesson;
   const q = L.queue[L.pos];
-  if (e.key === 'Enter') { L.checked ? next() : check(); render(); return; }
+  if (e.key === 'Enter') { e.preventDefault(); L.checked ? next() : check(); render(); return; }
+  if (q.type === 'text') return;
   if (q.type === 'num') {
     if (/^\d$/.test(e.key)) pressKey(e.key);
     else if (e.key === 'Backspace') pressKey('del');

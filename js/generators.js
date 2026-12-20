@@ -7,6 +7,7 @@
 
 import { PATTERNS9 } from './gen9.js';
 import { PATTERNS7 } from './gen7.js';
+import { PATTERNS_FR9 } from './franz9.js';
 
 /* ---------------- Hilfsfunktionen ---------------- */
 
@@ -390,6 +391,7 @@ export const PATTERNS = {
   rechenregeln: regeln,
   ...PATTERNS9,
   ...PATTERNS7,
+  ...PATTERNS_FR9,
 };
 
 let nextId = 1;

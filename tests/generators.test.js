@@ -26,7 +26,7 @@ for (const course of Object.values(COURSES)) {
     if (!PATTERNS[t.gen]) { fail(`Generator fehlt: ${t.gen}`, t); continue; }
     counts[t.title] = [0, 1, 2].map((l) => PATTERNS[t.gen].filter((p) => (p.min || 0) <= l).length).join('/');
     for (let level = 0; level < 3; level++) {
-      for (let run = 0; run < (course.grade === 4 ? 1500 : 600); run++) {
+      for (let run = 0; run < (course.grade === 4 ? 1500 : course.subject === 'Mathe' ? 600 : 400); run++) {
         const lesson = makeLesson(t.gen, level, 6);
         if (lesson.length !== 6) fail('Lektion zu kurz', { gen: t.gen, level, n: lesson.length });
         if (new Set(lesson.map((q) => q.prompt)).size !== lesson.length) fail('Doppelte Aufgabe', lesson);
@@ -48,6 +48,9 @@ for (const course of Object.values(COURSES)) {
             if (new Set(q.options).size !== q.options.length) fail('Doppelte Auswahl', q);
             if (q.options.length < 2) fail('Zu wenig Auswahl', q);
             if (q.options.some((o) => o.startsWith('-'))) fail('Negative Auswahl', q);
+          } else if (q.type === 'text') {
+            if (!Array.isArray(q.answers) || !q.answers.length || q.answers.some((x) => !x || !x.trim())) fail('Textantwort fehlt', q);
+            if (q.answers[0] !== q.answer) fail('Erste Antwort ist nicht die angezeigte', q);
           } else fail('Unbekannter Typ', q);
         }
       }

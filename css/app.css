@@ -110,6 +110,13 @@ h1, h2 { margin: 0; font-weight: 900; }
 .disc { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; }
 .btitle { font-size: 13px; font-weight: 900; line-height: 1.2; }
 
+/* Texteingabe */
+.text-answer { font-size: 22px; padding: 16px; }
+.text-answer.right { border-color: var(--green); background: var(--green-soft); color: var(--green-ink); }
+.text-answer.wrong { border-color: var(--red); background: var(--red-soft); color: var(--red-ink); }
+.accents { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.acc { min-width: 44px; height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 20px; font-weight: 800; box-shadow: 0 2px 0 var(--line); }
+
 /* Ergebnis, Liga */
 .trophy { width: 130px; height: 130px; border-radius: 50%; background: #FFF1DC; display: flex; align-items: center; justify-content: center; color: #E07B00; animation: pop .45s; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }

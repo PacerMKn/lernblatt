@@ -110,8 +110,39 @@ COURSES['mathe-7'] = {
   ],
 };
 
+COURSES['franz-9'] = {
+  subject: 'Französisch',
+  grade: 9,
+  book: 'À plus ! 3',
+  levelDesc: ['Auswählen und erkennen', 'Selbst schreiben', 'Mehr selbst schreiben, knifflige Formen'],
+  chapters: ['Wiederholung', 'Unité 1 Voisins francophones d’Europe', 'Unité 2 PACA', 'Unité 3 Vive les échanges franco-allemands !', 'Unité 4 Bienvenue au Québec !', 'Unité 5 Vivre sa vie, vivre ensemble', 'Zusatzmodule A–D'],
+  topics: [
+    { id: 'wdh', title: 'Mon calendrier perso: Wiederholung', sub: 'Présent und passé composé', pages: '8–9', ch: 0, gen: 'f9_wdh' },
+    { id: 'laender', title: 'Présenter un pays', sub: 'Länder, en/au/aux, Hauptstädte', pages: '12–13', ch: 1, gen: 'f9_laender' },
+    { id: 'reflexiv', title: 'Raconte ta vie !', sub: 'reflexive Verben, Verben wie ouvrir', pages: '14–17', ch: 1, gen: 'f9_reflexiv' },
+    { id: 'y', title: 'Le tour du monde des fêtes', sub: 'Pronomen y, passé composé reflexiver Verben', pages: '18–27', ch: 1, gen: 'f9_y' },
+    { id: 'bild', title: 'Décrire une image', sub: 'Bild und Landschaft beschreiben', pages: '32–33', ch: 2, gen: 'f9_bild' },
+    { id: 'imparfait', title: 'Des gladiateurs romains aux stars de cinéma', sub: 'imparfait, connaître', pages: '34–39', ch: 2, gen: 'f9_imparfait' },
+    { id: 'pcimp', title: 'Attention, Victor ! Un vautour !', sub: 'passé composé oder imparfait, courir, ne … personne', pages: '40–49', ch: 2, gen: 'f9_pcimp' },
+    { id: 'objekte', title: 'Décrire un objet', sub: 'Gegenstände umschreiben', pages: '56–57', ch: 3, gen: 'f9_objekte' },
+    { id: 'indirekt', title: 'À Nice, chez mon corres', sub: 'indirekte Frage, Infinitiv mit à/de, savoir', pages: '58–63', ch: 3, gen: 'f9_indirekt' },
+    { id: 'adverb', title: 'La vie de tous les jours', sub: 'Adverbien auf -ment, Inversionsfrage', pages: '64–71', ch: 3, gen: 'f9_adverb' },
+    { id: 'quebec', title: 'Parler de la géographie d’un pays', sub: 'venir/être de + Land, Québec', pages: '78–79', ch: 4, gen: 'f9_quebec' },
+    { id: 'relief', title: 'Huit endroits qui racontent le Québec', sub: 'mise en relief, Frage mit Präposition, vivre', pages: '80–84', ch: 4, gen: 'f9_relief' },
+    { id: 'vergleich', title: 'Pour moi, le Québec, c’est …', sub: 'Komparativ der Adverbien, Mengen, construire/conduire', pages: '85–93', ch: 4, gen: 'f9_vergleich' },
+    { id: 'diskussion', title: 'Échanger des arguments', sub: 'Meinung sagen, diskutieren', pages: '102–103', ch: 5, gen: 'f9_diskussion' },
+    { id: 'subjonctif', title: 'Je trouve ça injuste !', sub: 'subjonctif', pages: '104–107', ch: 5, gen: 'f9_subjonctif' },
+    { id: 'film', title: 'Réaliser ses rêves', sub: 'über einen Film sprechen', pages: '108–115', ch: 5, gen: 'f9_film' },
+    { id: 'en', title: 'Module A: Un échange à Liège', sub: 'Pronomen en, ne … personne/rien, subjonctif', pages: '116–117', ch: 6, gen: 'f9_en' },
+    { id: 'futur', title: 'Module B: Vacances au bord du Lac Léman', sub: 'futur simple, realer Bedingungssatz', pages: '118–119', ch: 6, gen: 'f9_futur' },
+    { id: 'cond', title: 'Module C: Qu’est-ce que vous feriez à ma place ?', sub: 'conditionnel, irrealer Bedingungssatz', pages: '120–121', ch: 6, gen: 'f9_cond' },
+    { id: 'pqp', title: 'Module D: Faits divers', sub: 'plus-que-parfait', pages: '122–123', ch: 6, gen: 'f9_pqp' },
+  ],
+};
+
 // Fächer je Klasse (jedes Profil hat genau eine Klasse, darin später mehrere Fächer).
-export const SUBJECTS = { mathe: 'Mathe' };
+export const SUBJECTS = { mathe: 'Mathe', franz: 'Französisch' };
+export const SUBJECTS_SHORT = { mathe: 'Mathe', franz: 'Franz.' };
 export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
 export function subjectsForGrade(grade) {
