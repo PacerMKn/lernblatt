@@ -378,7 +378,7 @@ function vBadges() {
         : `<button class="buy ${can ? '' : 'off'}" data-act="buy" data-arg="${id}" aria-label="${it.title} für ${it.cost} Diamanten kaufen">${I.diamond(18)}${it.cost}</button>`}
     </div>`;
   }).join('');
-  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Fehlerfrei: '#7A5BA8' };
+  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Fehlerfrei: '#7A5BA8', Wochensiege: '#B8860B' };
   const groups = [...new Set(store.BADGES.map((b) => b.group))].map((g) => {
     const tiles = p.badges.filter((b) => b.group === g).map((b) => `<div class="badge ${b.reached ? 'on' : ''}">
         <span class="disc" style="background: ${b.reached ? COLORS_G[g] : '#E6E8F2'}; color: ${b.reached ? '#fff' : '#8A90A8'}">${b.need}</span>
@@ -390,7 +390,7 @@ function vBadges() {
   return `<div class="screen">
     <div style="background: #1C7FA6; color: #fff; padding: calc(var(--top) + 20px) 20px 18px; display: flex; align-items: center; gap: 14px">
       ${I.diamond(44)}
-      <div><div style="font-size: 26px; font-weight: 900">${p.diamonds} Diamanten</div><div style="font-size: 14px; font-weight: 700">+${store.DIAMONDS.perGoal} pro Tagesziel · +${store.DIAMONDS.perBadge} pro Abzeichen</div></div>
+      <div><div style="font-size: 26px; font-weight: 900">${p.diamonds} Diamanten</div><div style="font-size: 14px; font-weight: 700">+${store.DIAMONDS.perGoal} pro Tagesziel · +${store.DIAMONDS.perWeekWin} pro Wochensieg · +${store.DIAMONDS.perBadge} pro Abzeichen</div></div>
     </div>
     <div class="scroll" style="padding: 16px 20px 24px">
       <div class="note" style="display: flex; align-items: center; gap: 12px"><span style="flex-shrink: 0">${I.shield}</span><span><b style="color: var(--ink)">Serienschutz: ${p.freezes} bereit.</b> Übst du einen Tag nicht, rettet er automatisch deine Serie.</span></div>
@@ -439,16 +439,24 @@ function vLeague() {
     .map(({ x, pts }, i) => `<div class="row ${p && x.id === p.id ? 'me' : ''}">
       <span style="width: 24px; font-size: 18px; font-weight: 900; color: ${i === 0 ? 'var(--orange-ink)' : 'var(--muted)'}">${i + 1}</span>
       <span class="avatar" style="width: 46px; height: 46px; font-size: 20px; background: ${x.color}">${esc(x.name.charAt(0).toUpperCase())}</span>
-      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 900">${esc(x.name)}</span><span class="muted" style="font-size: 13px">Klasse ${x.grade} · ${I.flame.replace(/22/g, '14')} ${x.streak}</span></span>
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 900; display: flex; align-items: center; gap: 6px">${esc(x.name)}${x.metrics.weekWins ? `<span class="pill" style="background: #FFF3CC; color: #8A6400; font-size: 12px; padding: 2px 7px; display: inline-flex; gap: 3px; align-items: center">${I.trophy(12, '#B8860B')}${x.metrics.weekWins}</span>` : ''}</span><span class="muted" style="font-size: 13px">Klasse ${x.grade} · ${I.flame.replace(/22/g, '14')} ${x.streak}</span></span>
       <span style="font-size: 17px; font-weight: 900; color: var(--primary-dark)">${pts} XP</span>
     </div>`).join('');
+  const lw = store.lastWeek(S.data);
+  const winNames = lw.ranking.filter((r) => lw.winners.includes(r.id));
+  const banner = `<div class="lastweek" data-act="lastweek" role="button" style="margin: 16px 20px 6px; display: flex; align-items: center; gap: 12px">${I.trophy(30, '#B8860B')}<div style="flex: 1"><div class="muted" style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em">Letzte Woche</div><div style="font-size: 16px; font-weight: 900">${lw.winners.length
+      ? `${winNames.map((r) => esc(r.name)).join(' & ')} ${winNames.length > 1 ? 'haben' : 'hat'} gewonnen · ${winNames[0].xp} XP`
+      : lw.ranking.length ? 'Kein Sieger – nur eine Person hat geübt' : 'Niemand hat geübt'}</div></div></div>`;
+  const last = lw.ranking.length ? `<div class="label" id="lastweek" style="margin: 16px 0 8px">Ergebnis letzte Woche</div>
+    <div class="lastweek" style="display: flex; flex-direction: column; gap: 4px">${lw.ranking.map((r, i) => `<div style="display: flex; align-items: center; font-size: 15px; font-weight: 700"><span style="width: 24px" class="muted">${i + 1}.</span><span style="flex: 1; display: flex; align-items: center; gap: 6px">${esc(r.name)}${lw.winners.includes(r.id) ? `${I.trophy(14, '#B8860B')}<span style="font-size: 12px; color: #8A6400">+${store.DIAMONDS.perWeekWin} ${I.diamond(12)}</span>` : ''}</span><span class="muted">${r.xp} XP</span></div>`).join('')}</div>` : '';
   return `<div class="screen">
     <div style="background: var(--primary); color: #fff; padding: calc(var(--top) + 20px) 20px 18px; display: flex; align-items: center; gap: 14px">
       ${I.trophy(44, '#FFD27A')}
       <div><div style="font-size: 26px; font-weight: 900">Familien-Liga</div><div style="font-size: 14px; font-weight: 700">XP dieser Woche · startet montags neu</div></div>
     </div>
-    <div class="note" style="margin: 16px 20px 6px; font-size: 14px">Jede bestandene Lektion gibt XP: Basis 20, Training 22, Extra 24, Wiederholungen 15. Die 2. Lektion am Tag bringt +5, die 3. sogar +10. Jede Klasse übt ihre eigenen Aufgaben, so haben alle die gleiche Chance.</div>
-    <div class="scroll" style="padding: 6px 20px; display: flex; flex-direction: column; gap: 6px">${rows}</div>
+    ${banner}
+    <div class="scroll" style="padding: 6px 20px 20px; display: flex; flex-direction: column; gap: 6px">${rows}${last}
+      <div class="note" style="margin-top: 16px; font-size: 14px">Jede bestandene Lektion gibt XP: Basis 20, Training 22, Extra 24, Wiederholungen 15. Die 2. Lektion am Tag bringt +5, die 3. sogar +10. Wer die Woche gewinnt, bekommt einen Diamanten.</div></div>
     ${nav('league')}
   </div>`;
 }
@@ -610,6 +618,7 @@ const actions = {
     S.screen = profiles().length ? 'profiles' : 'welcome';
   },
   'pick-profile': (id) => { S.data.activeId = id; persist(); S.screen = 'home'; S.sheet = null; },
+  lastweek: () => { setTimeout(() => document.getElementById('lastweek')?.scrollIntoView({ behavior: 'smooth' }), 0); },
   go: (screen) => { if (['home', 'league', 'badges'].includes(screen) && !me()) screen = 'profiles'; S.screen = screen; S.sheet = null; },
   'open-topic': (i) => { S.sheet = Number(i); S.keepScroll = true; },
   'close-sheet': () => { S.sheet = null; S.subjSheet = false; S.keepScroll = true; },

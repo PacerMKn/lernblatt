@@ -99,7 +99,7 @@ export const POINTS = {
 };
 
 // Diamanten und Shop
-export const DIAMONDS = { perGoal: 1, perBadge: 3 };
+export const DIAMONDS = { perGoal: 1, perBadge: 3, perWeekWin: 1 };
 export const SHOP = {
   freeze: { cost: 5, title: 'Serienschutz', desc: 'Rettet deine Serie, wenn du einen Tag nicht übst.', max: 2 },
   plus5: { cost: 3, title: '+5 für heute', desc: 'Jede bestandene Lektion heute gibt 5 XP mehr.' },
@@ -113,6 +113,7 @@ export const BADGES = [
   ...[10, 50, 100, 250, 500].map((n) => ({ id: `lessons${n}`, group: 'Lektionen', metric: 'passed', need: n, title: `${n} Lektionen` })),
   ...[1, 3, 6, 12].map((n) => ({ id: `topics${n}`, group: 'Themen', metric: 'mastered', need: n, title: n === 1 ? 'Erstes Thema mit 3 Sternen' : `${n} Themen mit 3 Sternen` })),
   ...[1, 10, 25].map((n) => ({ id: `perfect${n}`, group: 'Fehlerfrei', metric: 'perfect', need: n, title: n === 1 ? 'Erste fehlerfreie Lektion' : `${n} fehlerfreie Lektionen` })),
+  ...[1, 3, 5, 10, 25].map((n) => ({ id: `weekwin${n}`, group: 'Wochensiege', metric: 'weekWins', need: n, title: n === 1 ? 'Erster Wochensieg' : `${n} Wochensiege` })),
 ];
 
 export function addLesson(data, pid, course, topic, level, passed, ok = null, total = null) {
@@ -134,12 +135,13 @@ export function addPurchase(data, pid, item) {
 
 /* ---------- Berechnen ---------- */
 
-export function derive(data, pid, now = new Date()) {
+function deriveBase(data, pid, now) {
   const p = data.profiles[pid];
   const today = dayKey(now);
   const wk = weekKey(now);
   let xp = 0;
   let weekXp = 0;
+  const weekly = {};
   const dayXp = {};
   const prog = {};
   const active = new Set();
@@ -166,7 +168,7 @@ export function derive(data, pid, now = new Date()) {
       xp += ev.xp || 0;
       for (const [k, v] of Object.entries(ev.prog || {})) prog[k] = Math.max(prog[k] || 0, v);
       (ev.days || []).forEach((d) => active.add(d));
-      if (ev.week && ev.week.key === wk) weekXp += ev.week.xp || 0;
+      if (ev.week && ev.week.key) weekly[ev.week.key] = (weekly[ev.week.key] || 0) + (ev.week.xp || 0);
       if (ev.today && ev.today.key) dayXp[ev.today.key] = (dayXp[ev.today.key] || 0) + (ev.today.xp || 0);
     } else if (ev.kind === 'lesson') {
       const key = `${ev.course}/${ev.topic}`;
@@ -187,7 +189,7 @@ export function derive(data, pid, now = new Date()) {
       }
       xp += pts;
       active.add(ev.day);
-      if (ev.week === wk) weekXp += pts;
+      if (ev.week) weekly[ev.week] = (weekly[ev.week] || 0) + pts;
       dayXp[ev.day] = (dayXp[ev.day] || 0) + pts;
       if (ev.passed) prog[key] = Math.max(prog[key] || 0, ev.level + 1);
     }
@@ -212,22 +214,68 @@ export function derive(data, pid, now = new Date()) {
 
   const goalDays = Object.values(dayXp).filter((x) => x >= POINTS.dailyGoal).length;
   const mastered = Object.values(prog).filter((v) => v >= 3).length;
-  const metrics = { maxStreak, goalDays, passed: passedCount, mastered, perfect };
-  const badges = BADGES.map((b) => ({ ...b, value: Math.min(metrics[b.metric], b.need), reached: metrics[b.metric] >= b.need }));
-  const diamonds = goalDays * DIAMONDS.perGoal + badges.filter((b) => b.reached).length * DIAMONDS.perBadge - spent;
+  weekXp = weekly[wk] || 0;
 
   return {
     id: p.id, name: p.name, grade: p.grade, subject: p.subject || 'mathe', color: p.color, createdAt: p.createdAt,
-    xp, weekXp, todayXp: dayXp[today] || 0, streak, prog, points,
-    diamonds, freezes, frozen, boostsToday: boosts[today] || {}, badges, metrics,
+    xp, weekXp, weekly, todayXp: dayXp[today] || 0, streak, prog, points,
+    freezes, frozen, boostsToday: boosts[today] || {},
+    metrics: { maxStreak, goalDays, passed: passedCount, mastered, perfect }, spent,
   };
 }
 
-export function listProfiles(data) {
-  return Object.values(data.profiles)
-    .filter((p) => !p.deleted)
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .map((p) => derive(data, p.id));
+// Wochen vergleichbar machen: "2026-W9" kommt vor "2026-W10".
+const weekNum = (k) => { const [y, w] = k.split('-W').map(Number); return y * 100 + w; };
+
+export function previousWeek(now = new Date()) {
+  return weekKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+}
+
+// Abgeschlossene Wochen auswerten: Sieger ist, wer die meisten XP hatte.
+// Ein Sieg zählt nur, wenn mindestens zwei Profile in der Woche geübt haben; bei Gleichstand gewinnen alle Besten.
+export function weekResults(bases, now = new Date()) {
+  const cur = weekNum(weekKey(now));
+  const weeks = new Set();
+  bases.forEach((b) => Object.keys(b.weekly).forEach((k) => { if (weekNum(k) < cur) weeks.add(k); }));
+  const res = {};
+  for (const k of weeks) {
+    const ranking = bases.map((b) => ({ id: b.id, name: b.name, color: b.color, xp: b.weekly[k] || 0 }))
+      .filter((r) => r.xp > 0).sort((a, b) => b.xp - a.xp);
+    const top = ranking.length >= 2 ? ranking[0].xp : 0;
+    res[k] = { ranking, winners: top ? ranking.filter((r) => r.xp === top).map((r) => r.id) : [] };
+  }
+  return res;
+}
+
+function finish(b, results) {
+  const weekWins = Object.values(results).filter((r) => r.winners.includes(b.id)).length;
+  const metrics = { ...b.metrics, weekWins };
+  const badges = BADGES.map((x) => ({ ...x, value: Math.min(metrics[x.metric], x.need), reached: metrics[x.metric] >= x.need }));
+  const diamonds = metrics.goalDays * DIAMONDS.perGoal + weekWins * DIAMONDS.perWeekWin
+    + badges.filter((x) => x.reached).length * DIAMONDS.perBadge - b.spent;
+  const { spent, ...rest } = b;
+  return { ...rest, metrics, badges, diamonds };
+}
+
+function deriveAll(data, now, extra) {
+  const ids = Object.values(data.profiles).filter((p) => !p.deleted).map((p) => p.id);
+  if (extra && !ids.includes(extra) && data.profiles[extra]) ids.push(extra);
+  const bases = ids.map((id) => deriveBase(data, id, now));
+  const results = weekResults(bases.filter((b) => !data.profiles[b.id].deleted), now);
+  return { views: bases.map((b) => finish(b, results)), results };
+}
+
+export function derive(data, pid, now = new Date()) {
+  return deriveAll(data, now, pid).views.find((v) => v.id === pid);
+}
+
+export function lastWeek(data, now = new Date()) {
+  const k = previousWeek(now);
+  return deriveAll(data, now).results[k] || { ranking: [], winners: [] };
+}
+
+export function listProfiles(data, now = new Date()) {
+  return deriveAll(data, now).views.sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export function stars(view, courseKey, topicId) {

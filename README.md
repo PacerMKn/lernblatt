@@ -26,6 +26,7 @@ Die App startet dann vom Home-Bildschirm im Vollbild und funktioniert auch offli
 - Bestandene Lektion: Basis 20, Training 22, Extra 24 XP, Wiederholung 15 XP. Nicht bestanden: 5 XP.
 - Tagesbonus: 2. Lektion am Tag +5, 3. Lektion +10.
 - Tagesziel: 60 XP. Jedes erreichte Tagesziel gibt 1 Diamant, jedes Abzeichen 3 Diamanten.
+- Wochensieg: Wer in einer abgeschlossenen Woche (Mo–So) die meisten XP hat, bekommt 1 Diamant (bei Gleichstand alle Besten; mindestens zwei Profile müssen geübt haben). Wochensiege sind eine eigene Abzeichen-Kategorie (1, 3, 5, 10, 25). Die Liga zeigt Sieger und Ergebnis der letzten Woche.
 - Shop: Serienschutz (5, einer gratis, max. 2), +5 XP für alle Lektionen heute (3), doppelte XP heute (10).
 
 ## Aufbau

@@ -132,3 +132,4 @@ h1, h2 { margin: 0; font-weight: 900; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes up { 0% { transform: translateY(100%); } 100% { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.lastweek { background: #FFF8E1; border: 2px solid #F3DFA2; border-radius: 16px; padding: 14px 16px; }

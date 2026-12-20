@@ -100,4 +100,34 @@ function setup() {
   assert.ok(!v.badges.some((b) => b.group === 'Extra'));
 }
 
+/* Wochensieg: Sieger der abgeschlossenen Woche bekommt 1 Diamant und zählt für Abzeichen. */
+{
+  const { data, pid, lesson } = setup();
+  const ben = store.createProfile(data, 'Ben', 7, '#111');
+  data.profiles[ben].createdAt = at(1, 8).getTime();
+  const lessonBen = (d) => { const t = at(d); const id = `b${seq++}`;
+    data.events[id] = { id, pid: ben, kind: 'lesson', v: 2, ts: t.getTime() + seq, day: store.dayKey(t), week: store.weekKey(t), course: 'mathe-7', topic: 'x', level: 0, passed: true, ok: 6, total: 6 }; };
+  // Woche 7.–13.12.: Mia 2 Lektionen, Ben 1
+  lesson(7); lesson(8); lessonBen(9);
+  // laufende Woche: noch kein Sieg
+  let mia = store.derive(data, pid, at(13, 20));
+  assert.equal(mia.metrics.weekWins, 0, 'Laufende Woche zählt noch nicht');
+  mia = store.derive(data, pid, at(14, 20));
+  const b = store.derive(data, ben, at(14, 20));
+  assert.equal(mia.metrics.weekWins, 1);
+  assert.equal(b.metrics.weekWins, 0);
+  assert.ok(mia.badges.find((x) => x.id === 'weekwin1').reached);
+  const lw = store.lastWeek(data, at(14, 20));
+  assert.deepEqual(lw.winners, [pid]);
+  assert.equal(lw.ranking.length, 2);
+  // Diamanten: Sieg (1) + Abzeichen (3) zusätzlich zu Ben-ähnlicher Basis
+  const before = store.derive(data, pid, at(13, 20)).diamonds;
+  assert.equal(mia.diamonds - before, 1 + 3);
+  // Allein geübt: kein Sieg
+  lesson(15);
+  assert.equal(store.derive(data, pid, at(22, 20)).metrics.weekWins, 1, 'Ohne Mitspieler kein Wochensieg');
+  // Wochengrenze über Jahreswechsel sortiert richtig
+  assert.equal(store.previousWeek(new Date(2027, 0, 5)), '2026-W53');
+}
+
 console.log('Belohnungen in Ordnung.');
