@@ -218,7 +218,7 @@ function vHome() {
       <button class="node" style="background: ${bg}; box-shadow: 0 6px 0 ${sh}; border: ${border}; color: ${active ? '#fff' : 'var(--primary-dark)'}" data-act="open-topic" data-arg="${i}" aria-label="${esc(t.title)}">${full ? I.check() : i + 1}</button>
       <div style="display: flex; gap: 2px; margin-top: 4px">${starsHtml}</div>
       <div class="topic-title">${esc(t.title)}</div>
-      <div class="muted" style="font-size: 13px">S. ${t.pages}</div>
+      <div class="muted" style="font-size: 13px">${t.pages ? `S. ${t.pages}` : esc(t.sub || '')}</div>
     </div>`;
   }).join('');
   return `<div class="screen">${top}
@@ -226,7 +226,7 @@ function vHome() {
       <div class="hero">
         <div style="font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px">Weiter mit</div>
         <div style="font-size: 21px; font-weight: 900; margin: 2px 0">${esc(curT.title)}</div>
-        <div style="font-size: 14px; font-weight: 700">${esc(course.book)} · S. ${curT.pages}</div>
+        <div style="font-size: 14px; font-weight: 700">${curT.pages ? `${esc(course.book)} · S. ${curT.pages}` : esc(curT.sub || course.book)}</div>
         <div class="hero-btns">
           <button style="border: 0; background: #fff; color: var(--primary-dark); box-shadow: 0 3px 0 #2E3690" data-act="open-topic" data-arg="${cur}">ÜBEN</button>
         </div>
@@ -283,7 +283,7 @@ function vSheet(p, course) {
       <div class="label" style="font-size: 13px">${esc(course.chapters[t.ch])}</div>
       <div style="font-size: 25px; font-weight: 900; line-height: 1.2; margin: 2px 0 4px">${esc(t.title)}</div>
       ${t.sub ? `<div style="font-size: 15px; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px">${esc(t.sub)}</div>` : ''}
-      <div class="muted" style="display: flex; align-items: center; gap: 6px; font-size: 15px">${I.book}${esc(course.book)} · Seiten ${t.pages}</div>
+      <div class="muted" style="display: flex; align-items: center; gap: 6px; font-size: 15px">${I.book}${t.pages ? `${esc(course.book)} · Seiten ${t.pages}` : 'Zusätzliches Training, passt zu mehreren Kapiteln'}</div>
       <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">${levels}</div>
     </div>
   </div>`;

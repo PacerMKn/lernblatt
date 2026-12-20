@@ -223,6 +223,85 @@ const modPqp = [
   () => mc('Quand je suis arrivé, le film … déjà … (commencer).', 'avait … commencé', ['a … commencé', 'était … commencé', 'aura … commencé'], 'Vorzeitigkeit in der Vergangenheit: avait commencé.'),
 ];
 
+/* ================= Grammatik-Training: passé composé und imparfait ================= */
+
+const PC_AVOIR_REG = ['regarder', 'parler', 'jouer', 'écouter', 'chercher', 'trouver', 'rencontrer', 'visiter', 'préparer', 'travailler', 'finir', 'choisir', 'réussir', 'attendre', 'vendre', 'répondre', 'entendre'];
+const PC_AVOIR_IRR = ['faire', 'prendre', 'apprendre', 'comprendre', 'voir', 'lire', 'écrire', 'dire', 'mettre', 'ouvrir', 'offrir', 'vivre', 'courir', 'avoir', 'être', 'pouvoir', 'vouloir', 'devoir', 'savoir', 'connaître', 'construire', 'conduire'];
+const PC_ETRE = ['aller', 'venir', 'partir', 'arriver', 'rester', 'tomber', 'sortir', 'rentrer', 'descendre', 'revenir', 'entrer'];
+const WHEN = ['Hier', 'Samedi dernier', 'L’année dernière', 'Ce matin', 'Le week-end dernier', 'Pendant les vacances'];
+const OBJ = { regarder: 'un film', parler: 'avec Léa', jouer: 'au foot', écouter: 'de la musique', chercher: 'les clés', trouver: 'un portable', rencontrer: 'Hugo', visiter: 'Marseille', préparer: 'le dîner', travailler: 'beaucoup', finir: 'les devoirs', choisir: 'un cadeau', réussir: 'l’examen', attendre: 'le bus', vendre: 'le vélo', répondre: 'à la question', entendre: 'un bruit', faire: 'une randonnée', prendre: 'le train', apprendre: 'un poème', comprendre: 'la leçon', voir: 'la mer', lire: 'un roman', écrire: 'une lettre', dire: 'bonjour', mettre: 'un pull', ouvrir: 'la fenêtre', offrir: 'des fleurs', vivre: 'à Lyon', courir: 'dix kilomètres', avoir: 'de la chance', être: 'malade', pouvoir: 'venir', vouloir: 'partir', devoir: 'rester', savoir: 'la réponse', connaître: 'des problèmes', construire: 'une cabane', conduire: 'la voiture', aller: 'à la plage', venir: 'chez nous', partir: 'en vacances', arriver: 'à la gare', rester: 'à la maison', tomber: 'dans la rue', sortir: 'avec des amis', rentrer: 'tard', descendre: 'du bus', devenir: 'célèbre', revenir: 'de Paris', entrer: 'dans le magasin' };
+const NAMES_F = [['Léa', 2, true], ['Paul', 2, false], ['Ma sœur', 2, true], ['Mon frère', 2, false], ['Léa et Emma', 5, true], ['Tom et Hugo', 5, false], ['Mes parents', 5, false], ['Mes copines', 5, true]];
+
+// Satzaufgabe: Subjekt + Lücke + Ergänzung
+function sentenceTask(l, inf, tense, { subj, i, fem, lead = '' } = {}) {
+  const f = form(inf, tense, i, { fem });
+  const sTxt = subj;
+  const lower = /^(je|tu|il|elle|on|nous|vous|ils|elles)$/.test(sTxt);
+  const pre = lead ? `${lead}, ${/^(Ma|Mon|Mes) /.test(sTxt) ? sTxt[0].toLowerCase() + sTxt.slice(1) : sTxt}` : cap(sTxt);
+  const prompt = `${pre} … (${inf}) ${OBJ[inf.replace(/^(se |s')/, '')] || ''}.`.replace(' .', '.');
+  const full = lower ? withSubject(sTxt, f) : `${sTxt} ${f}`;
+  const label = tense === 'pc' ? 'Passé composé' : 'Imparfait';
+  if (l === 0) {
+    const others = tense === 'pc'
+      ? [form(inf, 'pc', i, { fem: !fem }), form(inf, 'present', i), form(inf, 'imparfait', i), ...[0, 1, 3, 4, 5].map((k) => form(inf, 'pc', k, { fem }))]
+      : [form(inf, 'present', i), form(inf, 'pc', i, { fem }), ...[0, 1, 2, 3, 4, 5].filter((k) => k !== i).map((k) => form(inf, 'imparfait', k))];
+    return mc(`${label}: ${prompt}`, f, shuffle([...new Set(others)].filter((x) => x !== f)), `${cap(full)} ${OBJ[inf.replace(/^(se |s')/, '')] || ''}.`.replace(' .', '.'));
+  }
+  const answers = lower ? both(sTxt, f) : [f, `${sTxt} ${f}`];
+  if (tense === 'pc' && lower && ['je', 'tu', 'nous', 'vous'].includes(sTxt)) answers.push(...both(sTxt, form(inf, 'pc', i, { fem: !fem })));
+  return text(`${label}: ${prompt}`, answers, `${cap(full)} ${OBJ[inf.replace(/^(se |s')/, '')] || ''}.`.replace(' .', '.'));
+}
+const pronSubj = () => { const i = pers(); const s = subjOf(i); return { subj: s, i, fem: s === 'elle' || s === 'elles' }; };
+const nameSubj = () => { const [n, i, fem] = pick(NAMES_F); return { subj: n, i, fem }; };
+
+const passeCompose = [
+  (l) => sentenceTask(l, pick(PC_AVOIR_REG), 'pc', { ...pronSubj(), lead: pick(WHEN) }),
+  (l) => sentenceTask(l, pick(PC_AVOIR_IRR), 'pc', { ...pronSubj(), lead: pick(WHEN) }),
+  (l) => sentenceTask(l, pick(PC_ETRE), 'pc', { ...nameSubj(), lead: pick(WHEN) }),
+  (l) => sentenceTask(l, pick(['se lever', 'se coucher', "s'amuser", 'se promener', 'se reposer', "s'habiller", 'se dépêcher']), 'pc', { ...(Math.random() < 0.5 ? nameSubj() : pronSubj()), lead: pick(WHEN) }),
+  (l) => { const v = pick(PC_AVOIR_IRR.concat(['aller', 'venir', 'partir', 'naître'].filter((x) => x !== 'naître'))); const pp = form(v, 'pc', 2).split(' ').pop(); if (l === 0) { let b = v.slice(0, -2); if (/[aeiou]$/.test(b)) b = b.slice(0, -1); return mc(`Wie heißt das participe passé von „${v}“?`, pp, [`${b}é`, `${b}u`, `${b}is`, `${b}i`].filter((x) => x !== pp && !/(uu|ii)$/.test(x)), `${v} → ${pp}.`); } return text(`Wie heißt das participe passé von „${v}“?`, [pp], `${v} → ${pp}.`); },
+  () => { const v = pick([...PC_AVOIR_REG.slice(0, 8), ...PC_AVOIR_IRR.slice(0, 10), ...PC_ETRE]); const etre = PC_ETRE.includes(v); return mc(`Welches Hilfsverb braucht „${v}“ im passé composé?`, etre ? 'être' : 'avoir', [etre ? 'avoir' : 'être'], etre ? 'Verben der Bewegung und Zustandsänderung (aller, venir, partir, arriver, rester …) und alle reflexiven Verben bilden das passé composé mit être.' : 'Die meisten Verben bilden das passé composé mit avoir.'); },
+  (l) => {
+    const v = pick(['regarder', 'faire', 'voir', 'finir', 'prendre', 'lire', 'aller', 'partir']); const i = pick([0, 2, 3]); const s = i === 2 ? pick(['il', 'elle']) : SUBJ[i]; const fem = s === 'elle';
+    const [aux, pp] = form(v, 'pc', i, { fem }).split(' ');
+    const o = OBJ[v]; const no = o.replace(/^(un|une|des) (\S)/, (m, a, c) => (/[aeiouéèh]/i.test(c) ? `d'${c}` : `de ${c}`));
+    const neg = `${s === 'je' ? 'je' : s} ${/^[aeiouéèêh]/.test(aux) ? "n'" : 'ne '}${aux} pas ${pp}`;
+    const pos = withSubject(s, `${aux} ${pp}`);
+    const why = `Im passé composé umschließt ne … pas das Hilfsverb.${no !== o ? ' Nach der Verneinung wird un/une/des zu de.' : ''}`;
+    if (l === 0) return mc(`Verneine: ${cap(pos)} ${o}.`, `${cap(neg)} ${no}.`, [`${cap(s)} ${/^[aeiouéèêh]/.test(aux) ? "n'" : 'ne '}${aux} ${pp} pas ${no}.`, `${cap(s)} ne pas ${aux} ${pp} ${no}.`, no !== o ? `${cap(neg)} ${o}.` : `${cap(pos)} pas ${o}.`], why);
+    return text(`Verneine: ${cap(pos)} ${o}.`, [`${cap(neg)} ${no}`], `${cap(neg)} ${no}. ${why}`);
+  },
+  Object.assign(() => { const [d, f] = pick([['Ich habe einen Film gesehen.', 'J’ai vu un film.'], ['Wir sind ins Kino gegangen.', 'Nous sommes allés au cinéma.'], ['Sie (Léa) ist spät nach Hause gekommen.', 'Léa est rentrée tard.'], ['Hast du das Buch gelesen?', 'Tu as lu le livre ?'], ['Ich habe meine Hausaufgaben gemacht.', 'J’ai fait mes devoirs.'], ['Sie (Plural, männlich) sind um 8 Uhr aufgestanden.', 'Ils se sont levés à huit heures.']]); const extra = f.includes('Nous sommes allés') ? ['Nous sommes allées au cinéma.', 'On est allés au cinéma.'] : f.includes('Tu as lu') ? ['Est-ce que tu as lu le livre ?', 'As-tu lu le livre ?'] : f.includes('à huit heures') ? ['Ils se sont levés à 8 heures.', 'Ils se sont levés à 8 h.'] : []; return text(`Übersetze: ${d}`, [f, ...extra], f); }, { min: 2 }),
+];
+
+const IMP_REG = ['habiter', 'jouer', 'regarder', 'aimer', 'parler', 'écouter', 'travailler', 'chanter', 'danser', 'finir', 'attendre', 'entendre'];
+const IMP_IRR = ['être', 'avoir', 'faire', 'aller', 'prendre', 'voir', 'lire', 'écrire', 'dire', 'connaître', 'vivre', 'pouvoir', 'vouloir', 'savoir', 'venir', 'dormir', 'partir'];
+const HABIT = ['Autrefois', 'D’habitude', 'Chaque été', 'Tous les dimanches', 'À cette époque', 'Avant'];
+const imparfaitTopic = [
+  (l) => sentenceTask(l, pick(IMP_REG), 'imparfait', { ...pronSubj(), lead: pick(HABIT) }),
+  (l) => sentenceTask(l, pick(IMP_IRR), 'imparfait', { ...pronSubj(), lead: pick(HABIT) }),
+  () => { const i = pers(); const endings = ['-ais', '-ais', '-ait', '-ions', '-iez', '-aient']; return mc(`Welche Imparfait-Endung gehört zu „${SUBJ_LABEL[i]}“?`, endings[i], [...new Set(endings)].filter((x) => x !== endings[i]), 'Endungen: -ais, -ais, -ait, -ions, -iez, -aient.'); },
+  (l) => { const v = pick(['faire', 'prendre', 'boire', 'finir', 'voir', 'lire', 'écrire', 'dire', 'vivre', 'connaître'].filter((x) => x !== 'boire')); const nous = form(v, 'present', 3); const st = nous.slice(0, -3); const wrong = [v.replace(/(er|ir|re|oir|tre)$/, ''), form(v, 'present', 0).replace(/s$|t$/, ''), v.slice(0, -1)].filter((x) => x !== st); return l === 0 ? mc(`Wie heißt der Imparfait-Stamm von „${v}“? (Tipp: nous ${nous})`, `${st}-`, [...new Set(wrong)].map((x) => `${x}-`), `nous ${nous} → Stamm ${st}-.`) : text(`Wie heißt der Imparfait-Stamm von „${v}“? (ohne Bindestrich)`, [st, `${st}-`], `Von der nous-Form: nous ${nous} → ${st}-.`); },
+  () => { const i = pers(); const f = form('être', 'imparfait', i); return mc(`Imparfait von être: ${SUBJ_LABEL[i]} …`, f, [form('être', 'present', i), form('être', 'futur', i), `ét${['e', 'es', 'e', 'ons', 'ez', 'ent'][i]}`].filter((x) => x !== f), 'être ist die einzige Ausnahme: Stamm ét-.'); },
+  () => { const [sit, ans] = pick([['eine Gewohnheit in der Vergangenheit („jeden Sonntag …“)', 'imparfait'], ['eine Beschreibung („das Wetter war schön“)', 'imparfait'], ['ein einmaliges Ereignis („plötzlich klingelte es“)', 'passé composé'], ['eine Handlung, die gerade lief, als etwas passierte', 'imparfait'], ['eine abgeschlossene Handlung („gestern habe ich …“)', 'passé composé'], ['eine Aufzählung aufeinanderfolgender Handlungen', 'passé composé']]); return mc(`Welche Zeit passt für ${sit}?`, ans, [ans === 'imparfait' ? 'passé composé' : 'imparfait'], ans === 'imparfait' ? 'Imparfait: Hintergrund, Beschreibung, Gewohnheit, laufende Handlung.' : 'Passé composé: einmalige oder abgeschlossene Ereignisse, Handlungskette.'); },
+  (l) => {
+    const t = pick([
+      ['Tous les jours, je … (jouer) au tennis.', 'jouer', 0, 'imparfait', 'je'], ['Soudain, le téléphone … (sonner).', 'parler', 2, 'pc', 'il', 'a sonné', 'sonnait'],
+      ['Hier soir, nous … (regarder) un film.', 'regarder', 3, 'pc', 'nous'], ['Il … (faire) beau et le ciel était bleu.', 'faire', 2, 'imparfait', 'il'],
+      ['Pendant que je lisais, mon frère … (arriver).', 'arriver', 2, 'pc', 'il'], ['D’habitude, elles … (prendre) le bus.', 'prendre', 5, 'imparfait', 'elles'],
+      ['Quand j’étais petit, j’… (avoir) un chien.', 'avoir', 0, 'imparfait', 'je'], ['Un jour, Léa … (tomber) dans la rue.', 'tomber', 2, 'pc', 'elle'],
+    ]);
+    const [sent, v, i, tense, s, fixedPc, fixedImp] = t;
+    const right = fixedPc ? (tense === 'pc' ? fixedPc : fixedImp) : form(v, tense, i, { fem: s === 'elle' || s === 'elles' });
+    const other = fixedPc ? (tense === 'pc' ? fixedImp : fixedPc) : form(v, tense === 'pc' ? 'imparfait' : 'pc', i, { fem: s === 'elle' || s === 'elles' });
+    const why = tense === 'pc' ? 'Einmaliges Ereignis (Signal: soudain, hier, un jour …) → passé composé.' : 'Gewohnheit oder Beschreibung (Signal: tous les jours, d’habitude, quand j’étais …) → imparfait.';
+    const display = right.startsWith('a') && s === 'je' ? right : right;
+    if (l < 2) return mc(sent, display, [other], why);
+    return text(sent, [right, right.replace(/^ai /, "j'ai ")], why);
+  },
+  Object.assign(() => { const [d, f] = pick([['Als ich klein war, spielte ich oft Fußball.', 'Quand j’étais petit, je jouais souvent au foot.'], ['Es war kalt und es regnete.', 'Il faisait froid et il pleuvait.'], ['Früher wohnten wir in Lyon.', 'Avant, nous habitions à Lyon.']]); const extra = f.includes('petit') ? ['Quand j’étais petite, je jouais souvent au foot.', 'Quand j’étais petit, je jouais souvent au football.'] : f.includes('Avant') ? ['Autrefois, nous habitions à Lyon.'] : []; return text(`Übersetze: ${d}`, [f, ...extra], f); }, { min: 2 }),
+];
+
 export const PATTERNS_FR9 = {
   f9_wdh: wdh, f9_laender: laender, f9_reflexiv: reflexiv, f9_y: pronomY,
   f9_bild: bild, f9_imparfait: imparfait, f9_pcimp: pcImp,
@@ -230,4 +309,5 @@ export const PATTERNS_FR9 = {
   f9_quebec: quebec, f9_relief: relief, f9_vergleich: vergleich,
   f9_diskussion: diskussion, f9_subjonctif: subjonctif, f9_film: film,
   f9_en: modEn, f9_futur: modFutur, f9_cond: modCond, f9_pqp: modPqp,
+  f9_passecompose: passeCompose, f9_imparfait2: imparfaitTopic,
 };

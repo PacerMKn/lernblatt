@@ -115,7 +115,7 @@ COURSES['franz-9'] = {
   grade: 9,
   book: 'À plus ! 3',
   levelDesc: ['Auswählen und erkennen', 'Selbst schreiben', 'Mehr selbst schreiben, knifflige Formen'],
-  chapters: ['Wiederholung', 'Unité 1 Voisins francophones d’Europe', 'Unité 2 PACA', 'Unité 3 Vive les échanges franco-allemands !', 'Unité 4 Bienvenue au Québec !', 'Unité 5 Vivre sa vie, vivre ensemble', 'Zusatzmodule A–D'],
+  chapters: ['Wiederholung', 'Unité 1 Voisins francophones d’Europe', 'Unité 2 PACA', 'Unité 3 Vive les échanges franco-allemands !', 'Unité 4 Bienvenue au Québec !', 'Unité 5 Vivre sa vie, vivre ensemble', 'Zusatzmodule A–D', 'Grammatik-Training'],
   topics: [
     { id: 'wdh', title: 'Mon calendrier perso: Wiederholung', sub: 'Présent und passé composé', pages: '8–9', ch: 0, gen: 'f9_wdh' },
     { id: 'laender', title: 'Présenter un pays', sub: 'Länder, en/au/aux, Hauptstädte', pages: '12–13', ch: 1, gen: 'f9_laender' },
@@ -137,6 +137,8 @@ COURSES['franz-9'] = {
     { id: 'futur', title: 'Module B: Vacances au bord du Lac Léman', sub: 'futur simple, realer Bedingungssatz', pages: '118–119', ch: 6, gen: 'f9_futur' },
     { id: 'cond', title: 'Module C: Qu’est-ce que vous feriez à ma place ?', sub: 'conditionnel, irrealer Bedingungssatz', pages: '120–121', ch: 6, gen: 'f9_cond' },
     { id: 'pqp', title: 'Module D: Faits divers', sub: 'plus-que-parfait', pages: '122–123', ch: 6, gen: 'f9_pqp' },
+    { id: 'passecompose', title: 'Passé composé', sub: 'avoir/être, Partizipien, reflexive Verben, Verneinung', pages: '', ch: 7, gen: 'f9_passecompose' },
+    { id: 'imparfait2', title: 'Imparfait', sub: 'Formen, Stamm, Gebrauch, Abgrenzung zum passé composé', pages: '', ch: 7, gen: 'f9_imparfait2' },
   ],
 };
 

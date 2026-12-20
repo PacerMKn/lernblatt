@@ -47,7 +47,7 @@ for (const course of Object.values(COURSES)) {
             if (!q.options.includes(q.answer)) fail('Lösung fehlt in Auswahl', q);
             if (new Set(q.options).size !== q.options.length) fail('Doppelte Auswahl', q);
             if (q.options.length < 2) fail('Zu wenig Auswahl', q);
-            if (q.options.some((o) => o.startsWith('-'))) fail('Negative Auswahl', q);
+            if (q.options.some((o) => /^-\d/.test(o))) fail('Negative Auswahl', q);
           } else if (q.type === 'text') {
             if (!Array.isArray(q.answers) || !q.answers.length || q.answers.some((x) => !x || !x.trim())) fail('Textantwort fehlt', q);
             if (q.answers[0] !== q.answer) fail('Erste Antwort ist nicht die angezeigte', q);
