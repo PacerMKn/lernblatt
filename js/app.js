@@ -59,6 +59,9 @@ const sync = createSync(S.data, {
 });
 const persist = () => { store.save(S.data); sync.push(); };
 
+const MEDAL = ['#DCE0F0', '#C47A35', '#98A2B6', '#F2B200'];
+const MEDAL_NAME = ['', 'Bronze', 'Silber', 'Gold'];
+
 function currentTopicIndex(p, course) {
   const i = course.topics.findIndex((t) => store.stars(p, courseKey(p), t.id) < 3);
   return i === -1 ? course.topics.length - 1 : i;
@@ -212,7 +215,7 @@ function vHome() {
     const bg = full ? 'var(--green)' : active ? 'var(--primary)' : '#fff';
     const sh = full ? 'var(--green-dark)' : active ? 'var(--primary-dark)' : 'var(--line)';
     const border = active || full ? '0' : '3px solid var(--line)';
-    const starsHtml = [0, 1, 2].map((k) => I.star(k < st ? '#F28C18' : '#DCE0F0', 16)).join('');
+    const starsHtml = [0, 1, 2].map((k) => I.star(MEDAL[store.medal(p, ck, t.id, k)], 16)).join('');
     return `${head}<div class="topic" style="transform: translateX(${dx[i % 4]}px)">
       ${isCur ? '<div class="bubble">Hier geht\'s weiter</div>' : ''}
       <button class="node" style="background: ${bg}; box-shadow: 0 6px 0 ${sh}; border: ${border}; color: ${active ? '#fff' : 'var(--primary-dark)'}" data-act="open-topic" data-arg="${i}" aria-label="${esc(t.title)}">${full ? I.check() : i + 1}</button>
@@ -267,12 +270,13 @@ function vSheet(p, course) {
   const t = course.topics[S.sheet];
   const st = store.stars(p, courseKey(p), t.id);
   const levels = LEVELS.map((lv, k) => {
-    const done = k < st;
+    const m = store.medal(p, courseKey(p), t.id, k);
+    const done = m >= 3;
     const next = k === st;
     return `<button class="level ${next ? 'next' : ''}" data-act="start" data-arg="${S.sheet}:${k}">
       <span style="width: 14px; height: 40px; border-radius: 7px; background: ${lv.color}; flex-shrink: 0"></span>
       <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 900">${lv.name} <span style="font-size: 14px; color: var(--orange-ink)">· ${done ? store.POINTS.repeat : store.POINTS.level[k]} XP</span></span><span class="muted" style="font-size: 14px">${(course.levelDesc || [])[k] || lv.desc}</span></span>
-      ${done ? `<span style="width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center">${I.check(20)}</span>`
+      ${m ? `<span style="display: flex; flex-direction: column; align-items: center; flex-shrink: 0; width: 52px">${I.star(MEDAL[m], 30)}<span style="font-size: 11px; font-weight: 800; color: var(--muted)">${MEDAL_NAME[m]}</span></span>`
         : `<span class="pill" style="background: ${next ? 'var(--green)' : 'var(--tint)'}; color: ${next ? '#fff' : 'var(--primary-dark)'}">START</span>`}
     </button>`;
   }).join('');
@@ -285,6 +289,7 @@ function vSheet(p, course) {
       ${t.sub ? `<div style="font-size: 15px; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px">${esc(t.sub)}</div>` : ''}
       <div class="muted" style="display: flex; align-items: center; gap: 6px; font-size: 15px">${I.book}${t.pages ? `${esc(course.book)} · Seiten ${t.pages}` : 'Zusätzliches Training, passt zu mehreren Kapiteln'}</div>
       <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">${levels}</div>
+      <div class="muted" style="font-size: 13px; margin-top: 12px; text-align: center">Jede Stufe 1× lösen für Bronze, 2× für Silber, 3× für Gold.</div>
     </div>
   </div>`;
 }
@@ -351,7 +356,7 @@ function pointsLine(R) {
   if (!R.passed) return `${R.pts.base} XP fürs Dranbleiben. Bestanden gibt es ${store.POINTS.level[R.level]} XP.`;
   const next = { 1: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[2]} Bonus.`, 2: `Die nächste Lektion heute bringt +${store.POINTS.dayBonus[3]} Bonus.` }[R.pts.nth] || '';
   const bonus = R.pts.bonus ? ` + ${R.pts.bonus} Tagesbonus (${R.pts.nth}. Lektion heute)` : '';
-  const what = R.pts.repeat ? `die Wiederholung von ${lv}` : lv;
+  const what = R.pts.repeat ? `die Wiederholung von ${lv} (schon Gold)` : lv;
   const boost = R.pts.boost ? ` + ${R.pts.boost} Extra-Punkte aus dem Shop` : '';
   return `${R.pts.base} XP für ${what}${boost}${bonus}. ${next}`.trim();
 }
@@ -378,7 +383,7 @@ function vBadges() {
         : `<button class="buy ${can ? '' : 'off'}" data-act="buy" data-arg="${id}" aria-label="${it.title} für ${it.cost} Diamanten kaufen">${I.diamond(18)}${it.cost}</button>`}
     </div>`;
   }).join('');
-  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Fehlerfrei: '#7A5BA8', Wochensiege: '#B8860B' };
+  const COLORS_G = { Serie: '#E07B00', Tagesziel: '#C4561F', Lektionen: '#4F5BD5', Themen: '#1A7F54', Goldsterne: '#D49B00', Fehlerfrei: '#7A5BA8', Wochensiege: '#B8860B' };
   const groups = [...new Set(store.BADGES.map((b) => b.group))].map((g) => {
     const tiles = p.badges.filter((b) => b.group === g).map((b) => `<div class="badge ${b.reached ? 'on' : ''}">
         <span class="disc" style="background: ${b.reached ? COLORS_G[g] : '#E6E8F2'}; color: ${b.reached ? '#fff' : '#8A90A8'}">${b.need}</span>
@@ -405,16 +410,18 @@ function vBadges() {
 function vResult() {
   const R = S.result;
   const lv = LEVELS[R.level];
-  const starsHtml = [0, 1, 2].map((k) => I.star(k < R.stars ? '#F28C18' : '#DCE0F0', 34)).join('');
+  const starsHtml = R.medals.map((m, k) => `<span style="display: inline-flex; ${k === R.level && R.upgraded ? 'transform: scale(1.25)' : 'opacity: ' + (k === R.level ? 1 : .55)}">${I.star(MEDAL[m], 34)}</span>`).join('');
+  const medalMsg = R.upgraded ? `${MEDAL_NAME[R.medals[R.level]]}stern für ${lv.name}!` : '';
   const msg = R.passed
     ? (R.firstOk === R.total ? 'Alles beim ersten Versuch richtig – stark!' : `${R.firstOk} von ${R.total} beim ersten Versuch richtig. Den Rest hast du beim zweiten Mal geschafft.`)
-    : `Für den Stern brauchst du ${R.total - 2} von ${R.total} beim ersten Versuch. Diesmal waren es ${R.firstOk} – probier's gleich noch einmal!`;
+    : `Für einen Stern brauchst du ${R.total - 2} von ${R.total} beim ersten Versuch. Diesmal waren es ${R.firstOk} – probier's gleich noch einmal!`;
   return `<div class="screen pad" style="text-align: center; padding-top: calc(var(--top) + 24px)">
     <div class="scroll" style="display: flex; flex-direction: column; align-items: center; padding: 30px 0 12px">
     <div class="trophy">${I.trophy(74, 'currentColor', 2)}</div>
     <h2 style="font-size: 30px; margin: 22px 0 4px">${R.passed ? `${lv.name} geschafft!` : 'Fast geschafft!'}</h2>
     <p class="muted" style="margin: 0; font-size: 16px">${esc(R.title)}</p>
-    <div style="display: flex; gap: 6px; margin-top: 14px">${starsHtml}</div>
+    <div style="display: flex; gap: 10px; margin-top: 14px; align-items: center">${starsHtml}</div>
+    ${medalMsg ? `<div style="font-size: 17px; font-weight: 900; color: ${R.medals[R.level] === 2 ? '#6B7589' : R.medals[R.level] === 3 ? '#B08000' : '#9A5A20'}; margin-top: 8px">${medalMsg}</div>` : ''}
     <div class="tiles" style="margin-top: 22px">
       <div class="tile"><span class="muted" style="font-size: 13px">XP</span><b style="color: var(--orange-ink)">+${R.earned}</b></div>
       <div class="tile"><span class="muted" style="font-size: 13px">Richtig</span><b style="color: var(--green)">${R.firstOk}/${R.total}</b></div>
@@ -572,8 +579,10 @@ function next() {
     goal: before.todayXp < DAILY_GOAL && after.todayXp >= DAILY_GOAL,
     badges: after.badges.filter((b) => b.reached && !had.has(b.id)),
   };
+  const medals = [0, 1, 2].map((k) => store.medal(after, courseKey(after), t.id, k));
+  const upgraded = medals[L.level] > store.medal(before, courseKey(before), t.id, L.level);
   S.result = { topicIdx: L.topicIdx, level: L.level, title: t.title, passed, earned, pts, celebrate, firstOk: L.firstOk, total: L.total,
-    stars: store.stars(after, courseKey(after), t.id), streak: after.streak };
+    stars: store.stars(after, courseKey(after), t.id), medals, upgraded, streak: after.streak };
   S.lesson = null;
   S.screen = 'result';
   persist();

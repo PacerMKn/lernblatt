@@ -23,7 +23,7 @@ Die App startet dann vom Home-Bildschirm im Vollbild und funktioniert auch offli
 
 ## Punkte und Belohnungen
 
-- Bestandene Lektion: Basis 20, Training 22, Extra 24 XP, Wiederholung 15 XP. Nicht bestanden: 5 XP.
+- Bestandene Lektion: Basis 20, Training 22, Extra 24 XP. Jede Stufe gibt einen Stern: 1× gelöst Bronze, 2× Silber, 3× Gold. Erst nach Gold zählt weiteres Lösen als Wiederholung (15 XP). Nicht bestanden: 5 XP. Lektionen von vor der Einführung der Sternfarben zählen als Bronze. Abzeichen-Kategorie Goldsterne (1, 5, 10, 25, 50, 100).
 - Tagesbonus: 2. Lektion am Tag +5, 3. Lektion +10.
 - Tagesziel: 60 XP. Jedes erreichte Tagesziel gibt 1 Diamant, jedes Abzeichen 3 Diamanten.
 - Wochensieg: Wer in einer abgeschlossenen Woche (Mo–So) die meisten XP hat, bekommt 1 Diamant (bei Gleichstand alle Besten; mindestens zwei Profile müssen geübt haben). Wochensiege sind eine eigene Abzeichen-Kategorie (1, 3, 5, 10, 25). Die Liga zeigt Sieger und Ergebnis der letzten Woche.

@@ -400,7 +400,7 @@ export function makeLesson(genKey, level, count = 6) {
   const out = [];
   const seen = new Set();
   let order = shuffle(pool);
-  for (let i = 0; out.length < count && i < count * 6; i++) {
+  for (let i = 0; out.length < count && i < count * 30; i++) {
     if (!order.length) order = shuffle(pool);
     const q = order.shift()(level);
     if (seen.has(q.prompt)) continue;

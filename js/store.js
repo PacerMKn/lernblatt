@@ -111,7 +111,8 @@ export const BADGES = [
   ...[3, 7, 14, 30, 50, 100].map((n) => ({ id: `streak${n}`, group: 'Serie', metric: 'maxStreak', need: n, title: `${n} Tage Serie` })),
   ...[1, 10, 25, 50, 100].map((n) => ({ id: `goal${n}`, group: 'Tagesziel', metric: 'goalDays', need: n, title: n === 1 ? 'Erstes Tagesziel' : `${n}× Tagesziel` })),
   ...[10, 50, 100, 250, 500].map((n) => ({ id: `lessons${n}`, group: 'Lektionen', metric: 'passed', need: n, title: `${n} Lektionen` })),
-  ...[1, 3, 6, 12].map((n) => ({ id: `topics${n}`, group: 'Themen', metric: 'mastered', need: n, title: n === 1 ? 'Erstes Thema mit 3 Sternen' : `${n} Themen mit 3 Sternen` })),
+  ...[1, 3, 6, 12].map((n) => ({ id: `topics${n}`, group: 'Themen', metric: 'mastered', need: n, title: n === 1 ? 'Erstes Thema komplett' : `${n} Themen komplett` })),
+  ...[1, 5, 10, 25, 50, 100].map((n) => ({ id: `gold${n}`, group: 'Goldsterne', metric: 'gold', need: n, title: n === 1 ? 'Erster Goldstern' : `${n} Goldsterne` })),
   ...[1, 10, 25].map((n) => ({ id: `perfect${n}`, group: 'Fehlerfrei', metric: 'perfect', need: n, title: n === 1 ? 'Erste fehlerfreie Lektion' : `${n} fehlerfreie Lektionen` })),
   ...[1, 3, 5, 10, 25].map((n) => ({ id: `weekwin${n}`, group: 'Wochensiege', metric: 'weekWins', need: n, title: n === 1 ? 'Erster Wochensieg' : `${n} Wochensiege` })),
 ];
@@ -121,7 +122,7 @@ export function addLesson(data, pid, course, topic, level, passed, ok = null, to
   const id = newId('e');
   data.events[id] = {
     id, pid, kind: 'lesson', ts: now.getTime(), day: dayKey(now), week: weekKey(now),
-    course, topic, level, passed, ok, total, v: 2, synced: false,
+    course, topic, level, passed, ok, total, v: 3, synced: false,
   };
   return id;
 }
@@ -144,6 +145,8 @@ function deriveBase(data, pid, now) {
   const weekly = {};
   const dayXp = {};
   const prog = {};
+  const medals = {}; // je Thema und Stufe: wie oft bestanden (1 Bronze, 2 Silber, 3 Gold)
+  const med = (key) => (medals[key] = medals[key] || [0, 0, 0]);
   const active = new Set();
   const points = {};
   const perDay = {};
@@ -166,7 +169,10 @@ function deriveBase(data, pid, now) {
   for (const ev of evs) {
     if (ev.kind === 'baseline') {
       xp += ev.xp || 0;
-      for (const [k, v] of Object.entries(ev.prog || {})) prog[k] = Math.max(prog[k] || 0, v);
+      for (const [k, v] of Object.entries(ev.prog || {})) {
+        prog[k] = Math.max(prog[k] || 0, v);
+        for (let l = 0; l < v; l++) med(k)[l] = Math.max(med(k)[l], 1);
+      }
       (ev.days || []).forEach((d) => active.add(d));
       if (ev.week && ev.week.key) weekly[ev.week.key] = (weekly[ev.week.key] || 0) + (ev.week.xp || 0);
       if (ev.today && ev.today.key) dayXp[ev.today.key] = (dayXp[ev.today.key] || 0) + (ev.today.xp || 0);
@@ -174,8 +180,9 @@ function deriveBase(data, pid, now) {
       const key = `${ev.course}/${ev.topic}`;
       let pts;
       if (ev.passed) { perDay[ev.day] = (perDay[ev.day] || 0) + 1; passedCount++; }
-      if (ev.v === 2) {
-        const repeat = ev.passed && (prog[key] || 0) > ev.level;
+      if (ev.v >= 2) {
+        // Ab v3 zählt eine Lektion erst nach dem Goldstern als Wiederholung; ältere Ereignisse behalten ihre Punkte.
+        const repeat = ev.passed && (ev.v >= 3 ? med(key)[ev.level] >= 3 : (prog[key] || 0) > ev.level);
         const b = boosts[ev.day] || {};
         let base = !ev.passed ? POINTS.notPassed : repeat ? POINTS.repeat : POINTS.level[ev.level];
         const boost = ev.passed ? (b.double ? base : 0) + (b.plus5 ? 5 : 0) : 0;
@@ -191,7 +198,12 @@ function deriveBase(data, pid, now) {
       active.add(ev.day);
       if (ev.week) weekly[ev.week] = (weekly[ev.week] || 0) + pts;
       dayXp[ev.day] = (dayXp[ev.day] || 0) + pts;
-      if (ev.passed) prog[key] = Math.max(prog[key] || 0, ev.level + 1);
+      if (ev.passed) {
+        prog[key] = Math.max(prog[key] || 0, ev.level + 1);
+        const m = med(key);
+        // Lektionen von vor der Einführung der Medaillen ergeben höchstens Bronze.
+        m[ev.level] = ev.v >= 3 ? m[ev.level] + 1 : Math.max(m[ev.level], 1);
+      }
     }
   }
 
@@ -214,13 +226,14 @@ function deriveBase(data, pid, now) {
 
   const goalDays = Object.values(dayXp).filter((x) => x >= POINTS.dailyGoal).length;
   const mastered = Object.values(prog).filter((v) => v >= 3).length;
+  const gold = Object.values(medals).reduce((n, m) => n + m.filter((c) => c >= 3).length, 0);
   weekXp = weekly[wk] || 0;
 
   return {
     id: p.id, name: p.name, grade: p.grade, subject: p.subject || 'mathe', color: p.color, createdAt: p.createdAt,
-    xp, weekXp, weekly, todayXp: dayXp[today] || 0, streak, prog, points,
+    xp, weekXp, weekly, todayXp: dayXp[today] || 0, streak, prog, medals, points,
     freezes, frozen, boostsToday: boosts[today] || {},
-    metrics: { maxStreak, goalDays, passed: passedCount, mastered, perfect }, spent,
+    metrics: { maxStreak, goalDays, passed: passedCount, mastered, perfect, gold }, spent,
   };
 }
 
@@ -280,6 +293,12 @@ export function listProfiles(data, now = new Date()) {
 
 export function stars(view, courseKey, topicId) {
   return view.prog[`${courseKey}/${topicId}`] || 0;
+}
+
+// Stern einer Stufe: 0 leer, 1 Bronze, 2 Silber, 3 Gold
+export function medal(view, courseKey, topicId, level) {
+  const m = view.medals[`${courseKey}/${topicId}`];
+  return m ? Math.min(3, m[level]) : 0;
 }
 
 /* ---------- Abgleich mit anderen Geräten ---------- */

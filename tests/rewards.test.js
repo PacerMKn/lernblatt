@@ -8,9 +8,9 @@ function setup() {
   const data = { profiles: {}, events: {}, activeId: null };
   const pid = store.createProfile(data, 'Mia', 4, '#000');
   data.profiles[pid].createdAt = at(1, 8).getTime();
-  const lesson = (d, { topic = 'runden', level = 0, passed = true, ok = 5, total = 6 } = {}) => {
+  const lesson = (d, { topic = 'runden', level = 0, passed = true, ok = 5, total = 6, v = 2 } = {}) => {
     const t = at(d); const id = `e${seq++}`;
-    data.events[id] = { id, pid, kind: 'lesson', v: 2, ts: t.getTime() + seq, day: store.dayKey(t), week: store.weekKey(t), course: 'mathe-4', topic, level, passed, ok, total };
+    data.events[id] = { id, pid, kind: 'lesson', ts: t.getTime() + seq, day: store.dayKey(t), week: store.weekKey(t), course: 'mathe-4', topic, level, passed, ok, total, v };
     return id;
   };
   const buy = (d, item, h = 9) => {
@@ -128,6 +128,30 @@ function setup() {
   assert.equal(store.derive(data, pid, at(22, 20)).metrics.weekWins, 1, 'Ohne Mitspieler kein Wochensieg');
   // Wochengrenze über Jahreswechsel sortiert richtig
   assert.equal(store.previousWeek(new Date(2027, 0, 5)), '2026-W53');
+}
+
+/* Sterne Bronze/Silber/Gold: alte Erfolge werden Bronze, Wiederholung erst nach Gold. */
+{
+  const { data, pid, lesson, view } = setup();
+  lesson(1); lesson(1); lesson(1); // alt (v2), dreimal bestanden -> nur Bronze
+  let v = view(1);
+  assert.equal(store.medal(v, 'mathe-4', 'runden', 0), 1, 'Alte Erfolge sind Bronze');
+  const p1 = lesson(2, { v: 3 }); const p2 = lesson(3, { v: 3 }); const p3 = lesson(4, { v: 3 });
+  lesson(4, { v: 3, passed: false, ok: 2 });
+  v = view(4);
+  assert.equal(store.medal(v, 'mathe-4', 'runden', 0), 3, 'Gold nach drei neuen Lösungen');
+  assert.equal(v.points[p1].repeat, false, 'Silber gibt volle Punkte');
+  assert.equal(v.points[p2].repeat, false);
+  assert.equal(v.points[p3].repeat, true, 'Nach Bronze+Silber+Gold zählt das nächste als Wiederholung');
+  assert.equal(v.points[p2].base, 20);
+  assert.equal(v.metrics.gold, 1);
+  assert.ok(v.badges.find((b) => b.id === 'gold1').reached);
+  assert.equal(store.medal(v, 'mathe-4', 'runden', 1), 0);
+  // neue Stufe: 1., 2., 3. Lösung volle Punkte, 4. Wiederholung
+  const ids = [5, 6, 7, 8].map((d) => lesson(d, { level: 1, v: 3 }));
+  v = view(8);
+  assert.deepEqual(ids.map((i) => v.points[i].base), [22, 22, 22, 15]);
+  assert.equal(store.medal(v, 'mathe-4', 'runden', 1), 3);
 }
 
 console.log('Belohnungen in Ordnung.');
